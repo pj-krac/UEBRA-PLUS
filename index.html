@@ -462,6 +462,7 @@ function renderAcademicPlannings(){
  $$('[data-plan-upload]').forEach(b=>b.onclick=()=>togglePlanningUpload(b.dataset.planUpload));
  $$('[data-plan-send]').forEach(b=>b.onclick=()=>submitPlanningFile(b.dataset.planSend));
  $$('[data-plan-download]').forEach(b=>b.onclick=()=>downloadCurrentPlanning(b.dataset.planDownload));
+ $$('[data-plan-feedback]').forEach(b=>b.onclick=()=>showTeacherPlanningFeedback(b.dataset.planFeedback));
  let st=$('#areaPlanningStatus');if(st)st.onchange=e=>{areaPlanningStatus=e.target.value;renderAcademicPlannings()};
  $$('[data-area-file]').forEach(b=>b.onclick=()=>openAreaPlanningFile(b.dataset.areaFile,Number(b.dataset.areaVersion||0)));
  $$('[data-area-review]').forEach(b=>b.onclick=()=>openAreaPlanningReview(b.dataset.areaReview));
@@ -578,8 +579,50 @@ function openPlanningRubricPrint(p,review,rows){
 
 function planningCardHtml(p){
  let can=planningCanUpload(p),late=planningIsLate(p),version=Number(p.version_actual||0);
- return `<div class="planning-card" data-plan-card="${p.planning_id}"><h3>${esc(p.asignatura)}</h3><div class="planning-meta"><b>${esc(p.curso)}</b> · ${esc(p.jornada)}<br>Director/a de Área: ${esc(p.director_area||'Pendiente de asignar')}<br>Área: ${esc(p.area||'')}</div><span class="planning-state ${planningStateClass(p.estado)}">${esc(planningStateLabel(p.estado))}</span>${version?`<div class="planning-version">Versión actual: ${version}</div>`:''}<div class="planning-deadline ${late?'late':''}">📅 ${late?'Plazo vencido · se permitirá registrar la entrega tardía':'Fecha límite'}: ${esc(planningDateTime(p.fecha_limite_entrega))}</div><div class="planning-actions">${version?`<button data-plan-download="${p.planning_id}">⬇ Ver versión actual</button>`:''}${can?`<button class="primary" data-plan-upload="${p.planning_id}">${version?'Subir corrección':'Subir planificación'}</button>`:''}</div>${can?`<div id="planUpload_${p.planning_id}" class="planning-upload hide"><b>${version?'Nueva versión '+(version+1):'Primera entrega · Versión 1'}</b><div class="muted">PDF o DOCX · máximo 20 MB. La versión anterior nunca se reemplaza.</div><input id="planFile_${p.planning_id}" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><textarea id="planObs_${p.planning_id}" maxlength="1000" placeholder="Observación para la entrega (opcional)"></textarea><button class="primary wide" data-plan-send="${p.planning_id}">Enviar planificación</button><div id="planProgress_${p.planning_id}" class="planning-progress"></div></div>`:''}</div>`
+ return `<div class="planning-card" data-plan-card="${p.planning_id}"><h3>${esc(p.asignatura)}</h3><div class="planning-meta"><b>${esc(p.curso)}</b> · ${esc(p.jornada)}<br>Director/a de Área: ${esc(p.director_area||'Pendiente de asignar')}<br>Área: ${esc(p.area||'')}</div><span class="planning-state ${planningStateClass(p.estado)}">${esc(planningStateLabel(p.estado))}</span>${version?`<div class="planning-version">Versión actual: ${version}</div>`:''}<div class="planning-deadline ${late?'late':''}">📅 ${late?'Plazo vencido · se permitirá registrar la entrega tardía':'Fecha límite'}: ${esc(planningDateTime(p.fecha_limite_entrega))}</div><div class="planning-actions">${version?`<button data-plan-download="${p.planning_id}">⬇ Ver versión actual</button>`:''}${p.estado==='DEVUELTA_DOCENTE'?`<button class="primary" data-plan-feedback="${p.planning_id}">📝 Ver rúbrica y observaciones</button>`:''}${can?`<button class="primary" data-plan-upload="${p.planning_id}">${version?'Subir corrección':'Subir planificación'}</button>`:''}</div>${can?`<div id="planUpload_${p.planning_id}" class="planning-upload hide"><b>${version?'Nueva versión '+(version+1):'Primera entrega · Versión 1'}</b><div class="muted">PDF o DOCX · máximo 20 MB. La versión anterior nunca se reemplaza.</div><input id="planFile_${p.planning_id}" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><textarea id="planObs_${p.planning_id}" maxlength="1000" placeholder="Observación para la entrega (opcional)"></textarea><button class="primary wide" data-plan-send="${p.planning_id}">Enviar planificación</button><div id="planProgress_${p.planning_id}" class="planning-progress"></div></div>`:''}</div>`
 }
+
+async function showTeacherPlanningFeedback(planningId){
+ const p=planningRows.find(x=>String(x.planning_id)===String(planningId));
+ if(!p){toast('No se encontró la planificación.',true);return}
+ toast('Consultando la rúbrica y las observaciones…');
+ const rr=await sb.rpc('planning_review_for_planning',{p_planning_id:planningId});
+ if(rr.error){toast('No se pudo consultar la revisión: '+rr.error.message,true);return}
+ const review=Array.isArray(rr.data)?rr.data[0]:rr.data;
+ if(!review?.review_id){toast('Todavía no existe una rúbrica de revisión disponible para esta devolución.',true);return}
+ const detail=await sb.rpc('planning_review_detail',{p_review_id:review.review_id});
+ if(detail.error){toast('No se pudo cargar el detalle de la rúbrica: '+detail.error.message,true);return}
+ const rows=detail.data||[];
+ if(!rows.length){toast('La revisión no contiene criterios para mostrar.',true);return}
+ const noCumple=rows.filter(r=>r.resultado==='NO_CUMPLE');
+ const feedback=rows.find(r=>r.retroalimentacion)?.retroalimentacion||review.retroalimentacion||'No se registró una observación general.';
+ const overlay=document.createElement('div');overlay.className='review-overlay';
+ const groups={};rows.forEach(r=>{const key=(r.dimension_numero||'')+'|'+(r.dimension_nombre||'Sin dimensión');(groups[key]??=[]).push(r)});
+ const content=Object.entries(groups).map(([key,items])=>{
+  const [num,name]=key.split('|');
+  return `<section style="margin:14px 0"><h3 class="review-dimension">Dimensión ${esc(num)}. ${esc(name)}</h3>${items.map(r=>{
+   const failed=r.resultado==='NO_CUMPLE';
+   return `<article class="review-item" style="${failed?'border:2px solid #d97706;background:#fffaf0':''}">
+    <div class="review-item-title">${failed?'⚠️ CORREGIR · ':'✓ '}${esc(r.criterio||'Criterio')}</div>
+    <div class="muted" style="margin:6px 0">Resultado: <b>${r.resultado==='NO_CUMPLE'?'NO CUMPLE':r.resultado==='CUMPLE'?'CUMPLE':'Sin registrar'}</b></div>
+    <div class="muted"><b>Se espera:</b> ${esc(r.descripcion_cumple||'Consulte el criterio institucional.')}</div>
+    ${failed?`<div style="margin-top:8px"><b>Aspecto que no cumple:</b> ${esc(r.descripcion_no_cumple||'Revise el criterio indicado.')}</div>`:''}
+    ${r.observacion?`<p style="margin:8px 0"><b>Observación del director/a:</b> ${esc(r.observacion)}</p>`:''}
+   </article>`;
+  }).join('')}</section>`;
+ }).join('');
+ overlay.innerHTML=`<div class="review-modal"><div class="review-modal-head"><div><h2>📝 Resultado de la revisión de tu planificación</h2><div>${esc(p.asignatura||'')} · ${esc(p.curso||'')} · ${esc(p.periodo_planificacion||'')}</div></div><button id="closeTeacherFeedback">✕ Cerrar</button></div><div class="review-modal-body">
+  <div class="notice"><b>${noCumple.length} criterio(s) marcado(s) como NO CUMPLE.</b> Revisa cada observación y corrige tu archivo antes de volver a subirlo.</div>
+  ${content}
+  <div class="review-dimension">Retroalimentación general del director/a</div><div class="review-item">${esc(feedback)}</div>
+  <div class="review-final-actions"><button id="closeTeacherFeedbackBottom" class="primary">Entendido</button></div>
+ </div></div>`;
+ document.body.appendChild(overlay);const close=()=>overlay.remove();
+ overlay.querySelector('#closeTeacherFeedback').onclick=close;
+ overlay.querySelector('#closeTeacherFeedbackBottom').onclick=close;
+ overlay.onclick=e=>{if(e.target===overlay)close()};
+}
+
 function togglePlanningUpload(id){let el=$('#planUpload_'+id);if(el)el.classList.toggle('hide')}
 function planningMime(file){let n=String(file?.name||'').toLowerCase();if(n.endsWith('.pdf'))return 'application/pdf';if(n.endsWith('.docx'))return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';return ''}
 async function submitPlanningFile(planningId){
@@ -972,6 +1015,19 @@ async function loadOptionalSummary(){
  if(bad){box.innerHTML='<div class="notice">No se pudo calcular el resumen: '+esc(bad.error.message||'Error')+'</div>';return}
  box.innerHTML=`<div class="card"><h3>Resumen trimestral · 100 %</h3><p class="muted">El promedio definitivo de los insumos registrados constituye directamente la nota trimestral. Las mejoras registradas se incorporan automáticamente.</p>${results.map((r,i)=>`<div class="project-compact-row"><div class="project-compact-top"><div class="project-compact-name"><b>${i+1}. ${esc(r.student.nombre)}</b><div class="muted">${esc(r.student.cedula||'')}</div></div><span class="pill">${r.nota==null?'Pendiente':fmtGrade(r.nota)}</span></div></div>`).join('')}</div>`;
 }
+
+function gradeWeightedPart(value,weight){
+ const n=Number(value);
+ if(value==null||value===''||!Number.isFinite(n))return '—';
+ return fmtGrade(n*weight);
+}
+function gradeWeightedBreakdown(r){
+ const f=r.promedio_formativo,s=r.nota_sumativa,total=r.nota_trimestral;
+ return `<span class="project-metrics"><b>Formativa (70 %):</b> ${f==null?'—':fmtGrade(f)+'/10'} · aporta ${gradeWeightedPart(f,.70)}/7
+ · <b>Sumativa (30 %):</b> ${s==null?'—':fmtGrade(s)+'/10'} · aporta ${gradeWeightedPart(s,.30)}/3
+ · <b>Total trimestral:</b> ${total==null?'—':fmtGrade(total)+'/10'}</span>`;
+}
+
 async function loadProjectSection(){
  let box=$('#gradeProject');if(!box||!gradeAssignment)return;
  box.innerHTML='<div class="card">Cargando proyecto interdisciplinario…</div>';
@@ -1028,7 +1084,7 @@ async function loadProjectSection(){
       </div>
       <div class="project-compact-bottom">
        <span class="pill">${completo?'✓ Completo':'Pendiente'} · ${avance}</span>
-       <span class="project-metrics"><b>F:</b> ${fmtGrade(r.promedio_formativo)} · <b>P:</b> ${completo?fmtGrade(r.promedio_proyecto):'—'} · <b>S:</b> ${completo?fmtGrade(r.nota_sumativa):'—'} · <b>T:</b> ${completo?fmtGrade(r.nota_trimestral):'—'}</span>
+       ${gradeWeightedBreakdown(r)}
       </div>
      </div>`;
    }).join('')}
@@ -2450,6 +2506,8 @@ async function downloadMySubjectGrades(a){
  if(se){toast(se.message,true);return}
  students=students||[];
  const key=gradeSubjectKey(a.asignatura);
+ const optionalCheck=await sb.rpc('is_third_bgu_optional',{p_course_id:a.course_id,p_asignatura:a.asignatura});
+ const optional3=!optionalCheck.error&&!!optionalCheck.data;
  const subjectLabel=specialSubjectLabel(a.asignatura).replace(/^[^A-Za-zÁÉÍÓÚÑ]+/,'').trim();
  const teacherName=teacher.nombre||profile?.nombre||'';
  let headers=[],rows=[];
@@ -2463,9 +2521,47 @@ async function downloadMySubjectGrades(a){
   }else if(key==='TUTORIA'){
    headers=['N.º','Cédula','Estudiante','T1 · Acompañamiento','T1 · Comportamiento','T2 · Acompañamiento','T2 · Comportamiento','T3 · Acompañamiento','T3 · Comportamiento'];
    rows=await mapWithConcurrency(students,6,async(st,i)=>{const rr=await Promise.all([1,2,3].map(async tr=>{const [q,br]=await Promise.all([sb.rpc('socioemotional_qualitative',{p_student_id:st.id,p_course_id:a.course_id,p_trimestre:tr}),sb.rpc('student_behavior_description',{p_student_id:st.id,p_course_id:a.course_id,p_trimestre:tr})]);return [q.error?null:q.data,br.error?null:br.data]}));return [i+1,st.cedula||'',st.nombre,...rr.flat()]});
-  }else{
+  }else if(optional3){
    headers=['N.º','Cédula','Estudiante','T1','T2','T3','PAL'];
-   rows=await mapWithConcurrency(students,8,async(st,i)=>{const rr=await Promise.all([1,2,3].map(tr=>sb.rpc('subject_trimester_grade',{p_student_id:st.id,p_course_id:a.course_id,p_asignatura:a.asignatura,p_trimestre:tr})));const ar=await sb.rpc('annual_subject_grade',{p_student_id:st.id,p_course_id:a.course_id,p_asignatura:a.asignatura});return [i+1,st.cedula||'',st.nombre,...rr.map(r=>r.error||r.data==null?null:Number(r.data)),ar.error||ar.data==null?null:Number(ar.data)]});
+   rows=await mapWithConcurrency(students,8,async(st,i)=>{
+    const rr=await Promise.all([1,2,3].map(tr=>sb.rpc('subject_trimester_grade',{
+     p_student_id:st.id,p_course_id:a.course_id,p_asignatura:a.asignatura,p_trimestre:tr
+    })));
+    const ar=await sb.rpc('annual_subject_grade',{p_student_id:st.id,p_course_id:a.course_id,p_asignatura:a.asignatura});
+    return [i+1,st.cedula||'',st.nombre,...rr.map(r=>r.error||r.data==null?null:Number(r.data)),ar.error||ar.data==null?null:Number(ar.data)];
+   });
+  }else{
+   const componentResults=await Promise.all([1,2,3].map(tr=>sb.rpc('project_subject_roster',{
+    p_course_id:a.course_id,p_asignatura:a.asignatura,p_trimestre:tr
+   })));
+   const componentMaps=componentResults.map((result,trIndex)=>{
+    if(result.error){
+     const msg=String(result.error.message||'').toLowerCase();
+     if(msg.includes('no participa')||msg.includes('not authorized')||msg.includes('no autorizado'))return new Map();
+     throw new Error('No se pudo obtener el desglose 70/30 del trimestre '+(trIndex+1)+': '+result.error.message);
+    }
+    return new Map((result.data||[]).map(x=>[x.student_id,x]));
+   });
+   headers=['N.º','Cédula','Estudiante',
+    'T1 formativa /10','T1 aporte 70 % /7','T1 sumativa /10','T1 aporte 30 % /3','T1 total /10',
+    'T2 formativa /10','T2 aporte 70 % /7','T2 sumativa /10','T2 aporte 30 % /3','T2 total /10',
+    'T3 formativa /10','T3 aporte 70 % /7','T3 sumativa /10','T3 aporte 30 % /3','T3 total /10','PAL'];
+   rows=await mapWithConcurrency(students,8,async(st,i)=>{
+    const rr=await Promise.all([1,2,3].map(tr=>sb.rpc('subject_trimester_grade',{
+     p_student_id:st.id,p_course_id:a.course_id,p_asignatura:a.asignatura,p_trimestre:tr
+    })));
+    const ar=await sb.rpc('annual_subject_grade',{p_student_id:st.id,p_course_id:a.course_id,p_asignatura:a.asignatura});
+    const parts=[];
+    for(let tr=0;tr<3;tr++){
+     const x=componentMaps[tr].get(st.id);
+     const f=x?.promedio_formativo==null?null:Number(x.promedio_formativo);
+     const su=x?.nota_sumativa==null?null:Number(x.nota_sumativa);
+     const final=rr[tr].error||rr[tr].data==null?null:Number(rr[tr].data);
+     parts.push(f,Number.isFinite(f)?Math.round(f*.70*100)/100:null,
+      su,Number.isFinite(su)?Math.round(su*.30*100)/100:null,final);
+    }
+    return [i+1,st.cedula||'',st.nombre,...parts,ar.error||ar.data==null?null:Number(ar.data)];
+   });
   }
 
   const wb=new ExcelJS.Workbook();
@@ -2498,7 +2594,7 @@ async function downloadMySubjectGrades(a){
   });
 
   ws.getColumn(1).width=6;ws.getColumn(2).width=16;ws.getColumn(3).width=38;
-  for(let c=4;c<=lastCol;c++)ws.getColumn(c).width=key==='TUTORIA'?30:12;
+  for(let c=4;c<=lastCol;c++)ws.getColumn(c).width=key==='TUTORIA'?30:16;
   ws.autoFilter={from:{row:7,column:1},to:{row:7,column:lastCol}};
   ws.pageSetup={orientation:lastCol>7?'landscape':'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9,margins:{left:0.3,right:0.3,top:0.5,bottom:0.5,header:0.2,footer:0.2},printTitlesRow:'1:7'};
   ws.headerFooter.oddFooter=`&LUEBRA+&C${subjectLabel}&R Página &P de &N`;
