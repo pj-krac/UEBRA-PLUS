@@ -1,0 +1,6 @@
+1. Haga respaldo de Supabase y pruebe primero en una copia.
+2. Requiere las migraciones anteriores, incluida PROYECTOS_INVITACIONES_CORREGIR.sql ya aplicada.
+3. Ejecute PROYECTOS_DINAMICOS.sql en SQL Editor. Si falla, no publique la interfaz.
+4. Publique index.html y sw.js (o el ZIP completo).
+5. Pruebe con administrador y dos docentes: invitación adicional, solicitud, aprobación, rechazo, retiro y reset.
+Limitaciones: no desbloquea períodos activados; falta el esquema completo de activación y dependencias de notas para hacerlo con seguridad. Solo año vigente. No se ejecutó SQL contra Supabase. No modifica directamente tablas de notas. Verifique dependencias y efectos del cálculo antes de usar en producción.
