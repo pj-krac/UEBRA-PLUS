@@ -1222,7 +1222,7 @@ async function openGradeItem(item){
  let impMap=new Map(improvements.map(x=>[x.student_grade_id,x]));
  box.innerHTML=`<div class="card"><div class="grade-head"><div class="grow"><h2>${esc(item.nombre)}</h2><div class="muted">${esc(gradeSubjectLabel(gradeAssignment.asignatura))} · ${esc(gradeAssignment.grado)} · ${gradeTrimester}.º trimestre · ${esc(item.tipo==='OTRO'&&item.descripcion?('Otro: '+item.descripcion):gradeTypeName(item.tipo))}</div></div><button id="gradeItemBack">← Insumos</button></div></div>
  <div class="card"><div class="row"><b class="grow">Nómina de estudiantes</b><span class="muted">Nota de 0 a 10</span></div>
- <div id="gradeStudentRows">${gradeStudents.map((st,i)=>{
+ <div class="card"><b>Pegar notas desde Excel</b><p class="muted">Copie dos columnas de Excel: nombre completo o cédula, y nota. No importa el orden. Los espacios vacíos conservan las notas anteriores.</p><textarea id="gradePaste" rows="5" style="width:100%" placeholder="Nombre completo o cédula [TAB] Nota"></textarea><button id="gradePastePreview" type="button">Validar y previsualizar</button><div id="gradePasteResult"></div></div><div id="gradeStudentRows">${gradeStudents.map((st,i)=>{
    let g=map.get(st.id),imp=g?impMap.get(g.id):null,final=g?.nota==null?null:effectiveGradeLocal(g.nota,imp),canImprove=g?.nota!=null&&Number(g.nota)<9;
    return `<div class="grade-student-v2" data-grade-student="${st.id}">
     <div class="grade-student-main">
@@ -1239,28 +1239,59 @@ async function openGradeItem(item){
  }).join('')}</div>
  <div class="toolbar"><button id="gradeSave" class="primary wide">Guardar calificaciones</button></div></div>`;
  $('#gradeItemBack').onclick=renderGradeWorkspace;
- $('#gradeSave').onclick=()=>saveGradeItem(item);
+ $('#gradeSave').onclick=()=>saveGradeItem(item,map);
+ const rows=Array.from(document.querySelectorAll('[data-grade-student]'));
+ function previewPaste(raw){
+  const result=$('#gradePasteResult');result.replaceChildren();
+  const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toUpperCase();
+  const lines=raw.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n').filter(v=>v.trim());
+  const changes=[],issues=[],seen=new Set(),blocked=new Set();
+  for(const [i,line] of lines.entries()){
+   const cells=line.split('\t');
+   if(cells.length!==2){issues.push('Fila '+(i+1)+': se requieren exactamente dos columnas.');continue;}
+   const [key,val]=cells.map(v=>v.trim());
+   if(i===0&&/^(NOMBRE(S)?|APELLIDOS Y NOMBRES|ESTUDIANTE|CEDULA|IDENTIFICACION)$/.test(norm(key))&&/^(NOTA|CALIFICACION)$/.test(norm(val)))continue;
+   if(!key){issues.push('Fila '+(i+1)+': identificación vacía.');continue;}
+   const matches=gradeStudents.filter(st=>norm(st.nombre)===norm(key)||(st.cedula&&String(st.cedula).trim()===key));
+   if(matches.length!==1){issues.push(key+': '+(matches.length?'coincidencia ambigua':'no consta en nómina activa'));continue;}
+   const st=matches[0];
+   if(seen.has(st.id)){blocked.add(st.id);issues.push(key+': duplicado; todas sus filas se omiten.');continue;}seen.add(st.id);
+   if(!val){issues.push(key+': nota vacía; se conserva el registro.');continue;}
+   if(!/^\d{1,2}(?:[.,]\d{1,2})?$/.test(val)||!Number.isFinite(parseGrade(val))||parseGrade(val)>10){issues.push(key+': nota inválida.');continue;}
+   const row=rows.find(r=>r.dataset.gradeStudent===String(st.id));if(row)changes.push({row,val,id:st.id});
+  }
+  const safe=changes.filter(x=>!blocked.has(x.id));
+  const summary=document.createElement('p');summary.textContent=safe.length+' notas válidas; '+issues.length+' avisos. Revise antes de aplicar.';result.append(summary);
+  const list=document.createElement('div');list.style.maxHeight='280px';list.style.overflow='auto';
+  for(const x of safe){const line=document.createElement('div');line.textContent=x.row.querySelector('b').textContent+' : '+(x.row.querySelector('input').value||'—')+' → '+x.val;list.append(line);}
+  for(const issue of issues){const line=document.createElement('div');line.textContent='⚠ '+issue;list.append(line);}result.append(list);
+  if(!safe.length)return;
+  const b=document.createElement('button');b.type='button';b.textContent='Aplicar notas coincidentes (sin guardar)';result.append(b);
+  b.onclick=()=>{if(!confirm('¿Confirma aplicar '+safe.length+' notas identificadas? Los avisos se omitirán.'))return;for(const x of safe)x.row.querySelector('input').value=x.val;result.textContent='Notas preparadas. Revise y pulse Guardar calificaciones.';};
+ }
+ $('#gradePastePreview').onclick=()=>previewPaste($('#gradePaste').value);
+ $('#gradePaste').addEventListener('input',()=>$('#gradePasteResult').replaceChildren());
+ rows.forEach(r=>r.querySelector('input').addEventListener('paste',e=>{const raw=e.clipboardData?.getData('text/plain');if(raw&&/[\n\r\t]/.test(raw)){e.preventDefault();$('#gradePaste').value=raw;previewPaste(raw);$('#gradePasteResult').scrollIntoView({block:'nearest'});}}));
  $$('[data-improve-student]').forEach(b=>b.onclick=()=>{
   let st=gradeStudents.find(x=>x.id===b.dataset.improveStudent),g=map.get(st.id),imp=impMap.get(g.id)||null;
   openGradeImprovement(item,st,g,imp);
  });
 }
-async function saveGradeItem(item){
+async function saveGradeItem(item,map){
  let rows=$$('[data-grade-student]'),payload=[];
  for(let r of rows){
   let raw=r.querySelector('.grade-input').value.trim();
   if(raw==='')continue;
   let nota=parseGrade(raw);
   if(!Number.isFinite(nota)||nota<0||nota>10){toast('Todas las notas deben estar entre 0 y 10.',true);r.querySelector('.grade-input').focus();return}
+  const old=map.get(r.dataset.gradeStudent)?.nota;
+  if(old!=null && (Number(old)===nota || inputGrade(old)===raw))continue;
   payload.push({grade_item_id:item.id,student_id:r.dataset.gradeStudent,nota});
  }
+ const replacements=payload.filter(x=>map.get(x.student_id)?.nota!=null);
+ if(replacements.length&&!confirm('Se modificarán '+replacements.length+' notas existentes. ¿Confirma?'))return;
+ if(!payload.length){toast('No hay cambios. Las casillas vacías conservan las notas existentes.');return;}
  let btn=$('#gradeSave');btn.disabled=true;btn.textContent='Guardando…';
- let entered=new Set(payload.map(x=>x.student_id));
- let empties=rows.filter(r=>!entered.has(r.dataset.gradeStudent)).map(r=>r.dataset.gradeStudent);
- if(empties.length){
-  let d=await sb.from('student_grades').delete().eq('grade_item_id',item.id).in('student_id',empties);
-  if(d.error){btn.disabled=false;btn.textContent='Guardar calificaciones';toast(d.error.message,true);return}
- }
  if(payload.length){
   let r=await sb.from('student_grades').upsert(payload,{onConflict:'grade_item_id,student_id'});
   if(r.error){btn.disabled=false;btn.textContent='Guardar calificaciones';toast(r.error.message,true);return}
