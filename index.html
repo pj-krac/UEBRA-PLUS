@@ -2757,6 +2757,15 @@ function finalAverageFromSubjects(student){
  const avg=grades.reduce((a,g)=>a+Number(g.final),0)/grades.length;
  return Math.trunc((avg+Number.EPSILON)*100)/100;
 }
+// V47D: promedio de las asignaturas cuantitativas visibles, sin períodos incompletos.
+function consolidatedTrimesterAverage(student,subjects,period){
+ const eligible=subjects.filter(s=>!['TUTORIA','ANIMACION_LECTURA','OVP','COMPORTAMIENTO','ACOMPANAMIENTO_INTEGRAL_EN_EL_AULA'].includes(String(s.key).toUpperCase())&&!['TUTORIA','ANIMACION_LECTURA','OVP','COMPORTAMIENTO'].includes(gradeSubjectKey(s.label)));
+ if(!eligible.length)return null;
+ const values=eligible.map(s=>student.grades[s.key]?.[period]);
+ if(values.some(v=>v==null||String(v).trim()===''||!Number.isFinite(Number(v))||Number(v)<0||Number(v)>10))return null;
+ // Las notas trimestrales llegan truncadas a centésimas. Sumar enteros evita errores binarios.
+ return Math.floor(values.reduce((sum,v)=>sum+Math.round(Number(v)*100),0)/values.length)/100;
+}
 function pivotConsolidated(rows){
  const subjects=[],subjectSeen=new Set(),students=new Map();
  for(const r of rows){
@@ -2779,7 +2788,7 @@ function pivotConsolidated(rows){
  const hasAnimation=!!consolidatedSpecial.applies?.animation;
  const hasOvp=!!consolidatedSpecial.applies?.ovp;
  const hasBehavior=!!consolidatedSpecial.applies?.behavior;
- const studentList=[...students.values()];studentList.forEach(st=>{st.promedioFinal=finalAverageFromSubjects(st);st.situacionFinal=finalStatusFromSubjects(st,consolidatedCourse?.nombre)});
+ const studentList=[...students.values()];studentList.forEach(st=>{st.promediosTrimestrales=["t1","t2","t3"].map(t=>consolidatedTrimesterAverage(st,subjects,t));st.promedioFinal=finalAverageFromSubjects(st);st.situacionFinal=finalStatusFromSubjects(st,consolidatedCourse?.nombre)});
  return {subjects,students:studentList,hasAnimation,hasOvp,hasBehavior};
 }
 function renderGradeConsolidated(){
@@ -2787,9 +2796,9 @@ function renderGradeConsolidated(){
  if(!consolidatedRows.length){result.innerHTML='<div class="card"><p class="muted">No hay estudiantes/asignaturas para mostrar en este curso.</p></div>';return}
  const p=pivotConsolidated(consolidatedRows),nPending=p.students.filter(s=>String(s.situacion).toUpperCase()==='PENDIENTE').length;
  result.innerHTML=`<div class="card"><div class="grade-head"><div class="grow"><h3>${esc(consolidatedCourse.nombre)} · ${esc(consolidatedCourse.jornada)}</h3><div class="muted">${p.students.length} estudiantes · ${p.subjects.length} asignaturas cuantitativas</div></div><button id="downloadGradeExcel" class="primary">📥 Descargar consolidado</button></div>
- <div class="consolidated-summary"><span>Año lectivo 2026–2027</span><span>PAL · Supletorio · Calificación final · Promedio final</span>${p.hasAnimation?'<span>Animación: T1–T3</span>':''}${p.hasOvp?'<span>OVP: T1–T3</span>':''}${p.hasBehavior?'<span>Comportamiento: T1–T3</span>':''}${nPending?`<span>${nPending} situación(es) pendiente(s)</span>`:''}</div>
- <div class="consolidated-table-wrap"><table class="consolidated-table"><thead><tr><th>N.º</th><th>Cédula</th><th>Estudiante</th>${p.subjects.map(s=>`<th colspan="6">${esc(s.label)}</th>`).join('')}${p.hasAnimation?'<th colspan="3">Animación a la Lectura</th>':''}${p.hasOvp?'<th colspan="3">OVP</th>':''}${p.hasBehavior?'<th colspan="3">Comportamiento</th>':''}<th>Promedio general</th><th>Situación académica</th></tr><tr><th></th><th></th><th></th>${p.subjects.map(()=>'<th>T1</th><th>T2</th><th>T3</th><th>PAL</th><th>Supletorio</th><th>Final</th>').join('')}${p.hasAnimation?'<th>T1</th><th>T2</th><th>T3</th>':''}${p.hasOvp?'<th>T1</th><th>T2</th><th>T3</th>':''}${p.hasBehavior?'<th>T1</th><th>T2</th><th>T3</th>':''}<th>Anual</th><th></th></tr></thead><tbody>
- ${p.students.map((st,i)=>`<tr><td>${i+1}</td><td>${esc(st.cedula)}</td><td class="name">${esc(st.nombre)}</td>${p.subjects.map(s=>{let g=st.grades[s.key]||{};return [g.t1,g.t2,g.t3,g.pal,g.supp,g.final].map(v=>`<td class="${v==null?'pending':''}">${v==null?'—':fmtGrade(v)}</td>`).join('')}).join('')}${p.hasAnimation?[st.animation.t1,st.animation.t2,st.animation.t3].map(v=>`<td class="${v==null?'pending':''}">${v==null?'—':fmtGrade(v)}</td>`).join(''):''}${p.hasOvp?[st.ovp.t1,st.ovp.t2,st.ovp.t3].map(v=>`<td class="${v==null?'pending':''}">${v==null?'—':esc(v)}</td>`).join(''):''}${p.hasBehavior?[st.behavior.t1,st.behavior.t2,st.behavior.t3].map(v=>`<td class="${v==null?'pending':''}" style="white-space:normal;min-width:210px">${v==null?'—':esc(v)}</td>`).join(''):''}<td class="${st.promedio==null?'pending':''}">${st.promedioFinal==null?'—':fmtGrade(st.promedioFinal)}</td><td>${esc(st.situacionFinal)}</td></tr>`).join('')}
+ <div class="consolidated-summary"><span>Año lectivo 2026–2027</span><span>PAL · Supletorio · Calificación final · Promedios T1–T3 y anual</span><span>Promedios trimestrales de asignaturas cuantitativas visibles; pendientes si falta alguna nota.</span>${p.hasAnimation?'<span>Animación: T1–T3</span>':''}${p.hasOvp?'<span>OVP: T1–T3</span>':''}${p.hasBehavior?'<span>Comportamiento: T1–T3</span>':''}${nPending?`<span>${nPending} situación(es) pendiente(s)</span>`:''}</div>
+ <div class="consolidated-table-wrap"><table class="consolidated-table"><thead><tr><th>N.º</th><th>Cédula</th><th>Estudiante</th>${p.subjects.map(s=>`<th colspan="6">${esc(s.label)}</th>`).join('')}${p.hasAnimation?'<th colspan="3">Animación a la Lectura</th>':''}${p.hasOvp?'<th colspan="3">OVP</th>':''}${p.hasBehavior?'<th colspan="3">Comportamiento</th>':''}<th colspan="4">Promedios generales</th><th>Situación académica</th></tr><tr><th></th><th></th><th></th>${p.subjects.map(()=>'<th>T1</th><th>T2</th><th>T3</th><th>PAL</th><th>Supletorio</th><th>Final</th>').join('')}${p.hasAnimation?'<th>T1</th><th>T2</th><th>T3</th>':''}${p.hasOvp?'<th>T1</th><th>T2</th><th>T3</th>':''}${p.hasBehavior?'<th>T1</th><th>T2</th><th>T3</th>':''}<th>T1</th><th>T2</th><th>T3</th><th>Anual</th><th></th></tr></thead><tbody>
+ ${p.students.map((st,i)=>`<tr><td>${i+1}</td><td>${esc(st.cedula)}</td><td class="name">${esc(st.nombre)}</td>${p.subjects.map(s=>{let g=st.grades[s.key]||{};return [g.t1,g.t2,g.t3,g.pal,g.supp,g.final].map(v=>`<td class="${v==null?'pending':''}">${v==null?'—':fmtGrade(v)}</td>`).join('')}).join('')}${p.hasAnimation?[st.animation.t1,st.animation.t2,st.animation.t3].map(v=>`<td class="${v==null?'pending':''}">${v==null?'—':fmtGrade(v)}</td>`).join(''):''}${p.hasOvp?[st.ovp.t1,st.ovp.t2,st.ovp.t3].map(v=>`<td class="${v==null?'pending':''}">${v==null?'—':esc(v)}</td>`).join(''):''}${p.hasBehavior?[st.behavior.t1,st.behavior.t2,st.behavior.t3].map(v=>`<td class="${v==null?'pending':''}" style="white-space:normal;min-width:210px">${v==null?'—':esc(v)}</td>`).join(''):''}${st.promediosTrimestrales.map(v=>`<td class="${v==null?'pending':''}">${v==null?'—':fmtGrade(v)}</td>`).join('')}<td class="${st.promedioFinal==null?'pending':''}">${st.promedioFinal==null?'—':fmtGrade(st.promedioFinal)}</td><td>${esc(st.situacionFinal)}</td></tr>`).join('')}
  </tbody></table></div></div>`;
  $('#downloadGradeExcel').onclick=downloadGradeConsolidatedExcel;
 }
@@ -2808,7 +2817,7 @@ async function downloadGradeConsolidatedExcel(){
   if(p.hasAnimation){specialRanges.push({name:'Animación a la Lectura',start:col,end:col+2,type:'animation'});col+=3}
   if(p.hasOvp){specialRanges.push({name:'OVP',start:col,end:col+2,type:'ovp'});col+=3}
   if(p.hasBehavior){specialRanges.push({name:'Comportamiento',start:col,end:col+2,type:'behavior'});col+=3}
-  const avgCol=col++,statusCol=col++,lastCol=statusCol;
+  const avgCol=col;col+=4;const statusCol=col++,lastCol=statusCol;
   const L=n=>{let s='';for(n++;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s};
   const lastLetter=L(lastCol);
   // Encabezado institucional
@@ -2824,7 +2833,7 @@ async function downloadGradeConsolidatedExcel(){
   let c=5;
   p.subjects.forEach(s=>{ws.getCell(6,c).value=s.label;ws.mergeCells(6,c,6,c+5);['T1','T2','T3','PAL','Supletorio','Final'].forEach((v,j)=>ws.getCell(7,c+j).value=v);c+=6});
   specialRanges.forEach(r=>{ws.getCell(6,r.start+1).value=r.name;ws.mergeCells(6,r.start+1,6,r.end+1);['T1','T2','T3'].forEach((v,j)=>ws.getCell(7,r.start+1+j).value=v)});
-  ws.getCell(6,avgCol+1).value='Promedio General';ws.mergeCells(6,avgCol+1,7,avgCol+1);ws.getCell(6,statusCol+1).value='Situación Académica';ws.mergeCells(6,statusCol+1,7,statusCol+1);
+  ws.getCell(6,avgCol+1).value='Promedios Generales';ws.mergeCells(6,avgCol+1,6,avgCol+4);['T1','T2','T3','Anual'].forEach((v,j)=>ws.getCell(7,avgCol+1+j).value=v);ws.getCell(6,statusCol+1).value='Situación Académica';ws.mergeCells(6,statusCol+1,7,statusCol+1);
   const academicFill='FFDCEAF7',specialFill='FFEDE7F6',identityFill='FFE8EEF5',finalFill='FFE7F4EA',border={top:{style:'thin',color:{argb:'FFB9C5D2'}},left:{style:'thin',color:{argb:'FFB9C5D2'}},bottom:{style:'thin',color:{argb:'FFB9C5D2'}},right:{style:'thin',color:{argb:'FFB9C5D2'}}};
   for(let cc=1;cc<=lastCol+1;cc++){let fill=cc<=4?identityFill:(cc-1<=academicEnd?academicFill:(cc-1<avgCol?specialFill:finalFill));for(let rr=6;rr<=7;rr++){let cell=ws.getCell(rr,cc);cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:fill}};cell.font={name:'Arial',bold:true,size:9,color:{argb:'FF173F6B'}};cell.alignment={horizontal:'center',vertical:'middle',wrapText:true};cell.border=border}}
   ws.getRow(6).height=32;ws.getRow(7).height=23;
@@ -2835,23 +2844,23 @@ async function downloadGradeConsolidatedExcel(){
    if(p.hasAnimation)vals.push(st.animation.t1==null?'—':Number(st.animation.t1),st.animation.t2==null?'—':Number(st.animation.t2),st.animation.t3==null?'—':Number(st.animation.t3));
    if(p.hasOvp)vals.push(st.ovp.t1||'—',st.ovp.t2||'—',st.ovp.t3||'—');
    if(p.hasBehavior)vals.push(st.behavior.t1||'—',st.behavior.t2||'—',st.behavior.t3||'—');
-   vals.push(st.promedioFinal==null?'—':Number(st.promedioFinal),st.situacionFinal||'PENDIENTE');row.values=vals;
+   vals.push(...st.promediosTrimestrales.map(v=>v==null?'—':v),st.promedioFinal==null?'—':Number(st.promedioFinal),st.situacionFinal||'PENDIENTE');row.values=vals;
    row.height=26;
    for(let cc=1;cc<=lastCol+1;cc++){let cell=row.getCell(cc);cell.font={name:'Arial',size:9};cell.border=border;cell.alignment={vertical:'middle',horizontal:(cc===3||cc===4||cc===statusCol+1)?'left':'center',wrapText:cc===3||cc===statusCol+1||specialRanges.some(r=>r.type==='behavior'&&cc>=r.start+1&&cc<=r.end+1)};if(i%2===1)cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF8FAFC'}}}
    // Formato numérico y alerta bajo 7 SOLO en calificaciones numéricas académicas y Animación
-   const numericCols=[];for(let x=academicStart;x<=academicEnd;x++)numericCols.push(x);specialRanges.filter(r=>r.type==='animation').forEach(r=>{for(let x=r.start;x<=r.end;x++)numericCols.push(x)});numericCols.push(avgCol);
+   const numericCols=[];for(let x=academicStart;x<=academicEnd;x++)numericCols.push(x);specialRanges.filter(r=>r.type==='animation').forEach(r=>{for(let x=r.start;x<=r.end;x++)numericCols.push(x)});for(let x=avgCol;x<avgCol+4;x++)numericCols.push(x);
    numericCols.forEach(idx=>{let cell=row.getCell(idx+1);if(typeof cell.value==='number'){cell.numFmt='0.00';if(cell.value<7){cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFE2E2'}};cell.font={name:'Arial',size:9,bold:true,color:{argb:'FFB42318'}}}else if(cell.value>=9){cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFEAF6ED'}}}}});
   });
   // Anchos
   ws.getColumn(1).width=6;ws.getColumn(2).width=15;ws.getColumn(3).width=38;ws.getColumn(4).width=13;
   for(let x=academicStart;x<=academicEnd;x++)ws.getColumn(x+1).width=9;
-  specialRanges.forEach(r=>{for(let x=r.start;x<=r.end;x++)ws.getColumn(x+1).width=r.type==='behavior'?32:10});ws.getColumn(avgCol+1).width=15;ws.getColumn(statusCol+1).width=31;
+  specialRanges.forEach(r=>{for(let x=r.start;x<=r.end;x++)ws.getColumn(x+1).width=r.type==='behavior'?32:10});for(let x=avgCol;x<avgCol+4;x++)ws.getColumn(x+1).width=15;ws.getColumn(statusCol+1).width=31;
   ws.autoFilter={from:{row:7,column:1},to:{row:7,column:lastCol+1}};
   ws.pageSetup={orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9,margins:{left:0.25,right:0.25,top:0.5,bottom:0.5,header:0.2,footer:0.2},printTitlesRow:'1:7'};
   ws.headerFooter.oddFooter='&LUEBRA&CConsolidado de Calificaciones&R Página &P de &N';
   ws.properties.defaultRowHeight=18;
   // Leyenda
-  const legendRow=8+p.students.length+2;ws.mergeCells(legendRow,1,legendRow,lastCol+1);let lc=ws.getCell(legendRow,1);lc.value='PAL = promedio anual ordinario. Supletorio se muestra desde 5.º EGB cuando corresponde. Final incorpora el resultado del supletorio: si se aprueba con nota ≥ 7,00, la calificación anual final queda en 7,00. El Promedio General y la Situación Académica se calculan con las calificaciones finales. Animación, OVP y Comportamiento no modifican el promedio académico.';lc.font={name:'Arial',italic:true,size:9,color:{argb:'FF667085'}};lc.alignment={wrapText:true,vertical:'middle'};lc.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF4F6F8'}};lc.border=border;ws.getRow(legendRow).height=30;
+  const legendRow=8+p.students.length+2;ws.mergeCells(legendRow,1,legendRow,lastCol+1);let lc=ws.getCell(legendRow,1);lc.value='PAL = promedio anual ordinario. Supletorio se muestra desde 5.º EGB cuando corresponde. Final incorpora el resultado del supletorio: si se aprueba con nota ≥ 7,00, la calificación anual final queda en 7,00. Los promedios T1–T3 usan las asignaturas cuantitativas visibles y quedan pendientes si falta alguna nota. El promedio anual y la situación académica usan las calificaciones finales. Animación, OVP y Comportamiento no modifican el promedio académico.';lc.font={name:'Arial',italic:true,size:9,color:{argb:'FF667085'}};lc.alignment={wrapText:true,vertical:'middle'};lc.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF4F6F8'}};lc.border=border;ws.getRow(legendRow).height=30;
   // Logo institucional desde el mismo sitio (si está disponible). Si falla, el Excel se genera normalmente.
   try{let resp=await fetch('./logo-uebra.png',{cache:'force-cache'});if(resp.ok){let blob=await resp.blob(),buf=await blob.arrayBuffer();let imgId=wb.addImage({buffer:buf,extension:(blob.type||'').includes('jpeg')?'jpeg':'png'});ws.addImage(imgId,{tl:{col:1.45,row:0.05},ext:{width:200,height:133},editAs:'oneCell'})}}catch(e){}
   const buffer=await wb.xlsx.writeBuffer();const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`Consolidado_${consolidatedCourse.nombre}_${consolidatedCourse.jornada}_2026-2027.xlsx`.replace(/\s+/g,'_');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('✓ Consolidado institucional descargado');
