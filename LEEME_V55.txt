@@ -1,2 +1,4 @@
 V55 PRUEBA — reemplazar archivos del ZIP sin borrar los demás del repositorio.
 Requiere v55_retire_students instalada. Administración > Estudiantes: filtros, selección visible, retiro individual o masivo, fecha y motivo. Reactivación existente. Los filtros limpian la selección. V54 Word/Excel vigentes conservados. No incluye exportación histórica ni visor de historial. No corrige matrículas inconsistentes. Pruebas estáticas de sintaxis; falta prueba navegador/Supabase con administrador y usuario no administrador. No publicar en producción antes de validar. No ejecutar SQL adicional para instalar esta interfaz.
+
+Revisión 2: el cuadro ALERTA DE ASISTENCIA, ABANDONO O DESERCIÓN se conserva tal como está en la plantilla, sin consultas ni llenado automático. No requiere SQL.
