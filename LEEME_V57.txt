@@ -1,1 +1,1 @@
-V57 PRO — instalar sobre V55 R2. Requiere RPC v57_junta_acta_data(uuid,smallint) ya instalada. Reemplazar index.html y sw.js, agregar v57.js y document-assets/acta-junta.docx. No ejecutar migraciones antiguas. Probar con tutor autorizado y comparar promedios antes de distribuir. Año lectivo 2026-2027; horario vigente. No modifica notas.
+V57 PRO R2: reemplazar sw.js y document-assets/acta-junta.docx. Los apartados restantes conservan ejemplos originales; revisar antes de firmar. Sin SQL adicional.
