@@ -680,7 +680,7 @@ async function showGrades(){
  if(!tr.error){for(let s of (tr.data||[])){if(gradeSubjectKey(s.asignatura)!=='TUTORIA')continue;rows.push({course_id:s.course_id,asignatura:s.asignatura,grado:s.courses?.nombre||'',jornada:s.courses?.jornada||''});}}
  let seen=new Set();rows=rows.filter(x=>{let k=`${x.course_id}|${gradeSubjectKey(x.asignatura)}`;if(seen.has(k))return false;seen.add(k);return true;});
  let tutorRes=await sb.rpc('mis_cursos_tutoria');let tutorCourses=tutorRes.error?[]:(tutorRes.data||[]);
- box.innerHTML=`<div class="card"><h2>📊 Calificaciones</h2><p class="muted">Selecciona el grado y la asignatura o evaluación que deseas registrar.</p></div>${tutorCourses.length?`<div class="card"><h3 style="margin-top:0">📊 Consolidado de Calificaciones</h3><p class="muted">Como tutor puedes consultar y descargar el consolidado de tu curso.</p>${tutorCourses.map((c,i)=>`<button class="primary wide" style="margin-top:8px" data-tutor-consolidated="${i}">📥 Ver / descargar consolidado · ${esc(c.grado)} · ${esc(c.jornada)}</button>`).join('')}</div>`:''}${rows.length?`<div class="grade-grid">${rows.map((x,i)=>`<div class="grade-card"><h3>${esc(specialSubjectLabel(x.asignatura))}</h3><div class="muted">${esc(x.grado)} · ${esc(x.jornada)}</div><button class="primary" data-grade-open="${i}">Ingresar calificaciones</button>${!['ANIMACION_LECTURA','OVP','TUTORIA'].includes(gradeSubjectKey(x.asignatura))?`<button data-project-open="${i}">📁 Proyecto sumativo / Mis proyectos</button>`:''}<button data-grade-download="${i}">📥 Descargar notas e insumos</button><div><label>Trimestre del informe<select data-v52-trim><option value="1">Primero</option><option value="2">Segundo</option><option value="3">Tercero</option></select></label><button data-v52-report="${i}">📄 Descargar informe Word</button></div></div>`).join('')}</div>`:'<div class="card"><p class="muted">No tienes asignaturas evaluables asignadas en el horario.</p></div>'}`;
+ box.innerHTML=`<div class="card"><h2>📊 Calificaciones</h2><p class="muted">Selecciona el grado y la asignatura o evaluación que deseas registrar.</p></div>${tutorCourses.length?`<div class="card"><h3 style="margin-top:0">📊 Consolidado de Calificaciones</h3><p class="muted">Como tutor puedes consultar y descargar el consolidado de tu curso.</p>${tutorCourses.map((c,i)=>`<button class="primary wide" style="margin-top:8px" data-tutor-consolidated="${i}">📥 Ver / descargar consolidado · ${esc(c.grado)} · ${esc(c.jornada)}</button>`).join('')}</div>`:''}${rows.length?`<div class="grade-grid">${rows.map((x,i)=>`<div class="grade-card"><h3>${esc(specialSubjectLabel(x.asignatura))}</h3><div class="muted">${esc(x.grado)} · ${esc(x.jornada)}</div><button class="primary" data-grade-open="${i}">Ingresar calificaciones</button>${!['ANIMACION_LECTURA','OVP','TUTORIA'].includes(gradeSubjectKey(x.asignatura))?`<button data-project-open="${i}">📁 Proyecto sumativo / Mis proyectos</button>`:''}<button data-grade-download="${i}">📥 Descargar notas e insumos · activos</button><div><label>Trimestre del informe (listado vigente)<select data-v52-trim><option value="1">Primero</option><option value="2">Segundo</option><option value="3">Tercero</option></select></label><button data-v52-report="${i}">📄 Descargar informe Word</button></div></div>`).join('')}</div>`:'<div class="card"><p class="muted">No tienes asignaturas evaluables asignadas en el horario.</p></div>'}`;
  $$('[data-grade-open]').forEach(b=>b.onclick=()=>openGradeAssignment(rows[Number(b.dataset.gradeOpen)]));
  $$('[data-project-open]').forEach(b=>b.onclick=async()=>{await openGradeAssignment(rows[Number(b.dataset.projectOpen)]);$('#gradeProject')?.scrollIntoView({block:'start'});});
  $$('[data-v52-report]').forEach(b=>b.onclick=()=>v52Report(rows[Number(b.dataset.v52Report)],b));
@@ -1645,18 +1645,10 @@ async function showStudents(){
  let {data:c,error}=await sb.from('courses').select('id,clave,nombre,jornada,activo').eq('activo',true).order('jornada').order('nombre');
  if(error){$('#adminBody').innerHTML=`<div class="notice">${esc(error.message)}</div>`;return}
  adminStudentCourses=(c||[]).sort((a,b)=>academicCompare(a.nombre,b.nombre));
- $('#adminBody').innerHTML=`<div class="card"><h3>Estudiantes</h3><div class="student-admin-toolbar"><label>Jornada<select id="adminCourseShift"><option value="MATUTINA">MATUTINA</option><option value="VESPERTINA">VESPERTINA</option></select></label><label class="grow">Curso<select aria-label="Curso" id="acourse" class="grow">${adminStudentCourses.map(x=>`<option value="${x.id}">${esc(x.jornada)} · ${esc(x.nombre)}</option>`).join('')}</select></label><button id="addStudent">+ Agregar estudiante</button></div><div class="student-admin-toolbar" style="margin-top:9px"><input id="asearch" class="obs grow" placeholder="Buscar estudiante"><label style="display:flex;align-items:center;gap:6px;white-space:nowrap"><input id="showInactiveStudents" type="checkbox"> Mostrar retirados / otros estados</label></div><div id="alist"></div></div>`;
- $('#acourse').onchange=renderAdminStudents;$('#asearch').oninput=renderAdminStudents;$('#showInactiveStudents').onchange=renderAdminStudents;$('#addStudent').onclick=()=>editStudent(null);$('#adminCourseShift').onchange=()=>refreshAdminCourseOptions();refreshAdminCourseOptions();
+ $('#adminBody').innerHTML=`<div class="card"><h3>Estudiantes</h3><div class="student-admin-toolbar"><label>Jornada<select id="adminCourseShift"><option value="MATUTINA">MATUTINA</option><option value="VESPERTINA">VESPERTINA</option></select></label><label class="grow">Curso<select aria-label="Curso" id="acourse" class="grow">${adminStudentCourses.map(x=>`<option value="${x.id}">${esc(x.jornada)} · ${esc(x.nombre)}</option>`).join('')}</select></label><button id="addStudent">+ Agregar estudiante</button></div><div class="student-admin-toolbar" style="margin-top:9px"><input id="asearch" class="obs grow" placeholder="Buscar estudiante"><label>Estado<select id="v55Status"><option>ACTIVO</option><option>RETIRADO</option><option>TRASLADO</option><option>TODOS</option></select></label></div><div id="alist"></div></div>`;
+ $('#acourse').onchange=renderAdminStudents;$('#asearch').oninput=renderAdminStudents;$('#v55Status').onchange=renderAdminStudents;$('#addStudent').onclick=()=>editStudent(null);$('#adminCourseShift').onchange=()=>refreshAdminCourseOptions();refreshAdminCourseOptions();
 }
-async function renderAdminStudents(){
- let cid=$('#acourse')?.value;if(!cid)return;
- let {data,error}=await sb.from('students').select('*').eq('course_id',cid).order('nombre');
- if(error){$('#alist').innerHTML=`<div class="notice">${esc(error.message)}</div>`;return}
- let q=($('#asearch')?.value||'').trim().toUpperCase(),showInactive=$('#showInactiveStudents')?.checked;
- let rows=(data||[]).filter(s=>showInactive||String(s.estado||'').toUpperCase()==='ACTIVO').filter(s=>(String(s.nombre||'')+' '+String(s.cedula||'')).toUpperCase().includes(q));
- $('#alist').innerHTML=rows.map(s=>`<div class="listitem row"><div class="grow"><b>${esc(s.nombre)}</b><div class="muted">${esc(s.cedula||'Sin cédula')} · ${esc(s.estado||'')}</div></div><button data-edit-st="${s.id}">Editar</button></div>`).join('')||'<div class="student-empty">No hay estudiantes para estos filtros.</div>';
- $$('[data-edit-st]').forEach(b=>b.onclick=()=>editStudent(b.dataset.editSt));
-}
+async function renderAdminStudents(){return v55RenderStudents();}
 function studentCourseNames(){return [...new Set(adminStudentCourses.map(c=>c.nombre))].sort(academicCompare)}
 function studentShiftOptions(courseName,selected){return adminStudentCourses.filter(c=>c.nombre===courseName).map(c=>`<option value="${esc(c.jornada)}" ${c.jornada===selected?'selected':''}>${esc(c.jornada)}</option>`).join('')}
 function selectedAdminCourseId(){let name=$('#stCourseName')?.value,shift=$('#stShift')?.value;return adminStudentCourses.find(c=>c.nombre===name&&c.jornada===shift)?.id||null}
@@ -1681,8 +1673,9 @@ async function editStudent(id){
   closeStudentModal();await showStudents();if($('#acourse')){$('#adminCourseShift').value=adminStudentCourses.find(c=>c.id===courseId)?.jornada||'MATUTINA';refreshAdminCourseOptions(courseId);}toast(id?'Estudiante actualizado.':'Estudiante agregado.');
  };
  if(id&&(status==='ACTIVO'||isRetired))$('#stToggle').onclick=async()=>{
-  let action=isRetired?'reactivar':'retirar';if(!confirm(`¿Confirma ${action} a ${old.nombre}?`))return;
-  $('#stToggle').disabled=true;let r=await sb.rpc(isRetired?'admin_reactivate_student':'admin_retire_student',{p_student_id:id});
+  if(!isRetired){v55OpenRetirement([old]);return;}
+  let action='reactivar';if(!confirm(`¿Confirma ${action} a ${old.nombre}?`))return;
+  $('#stToggle').disabled=true;let r=await sb.rpc('admin_reactivate_student',{p_student_id:id});
   if(r.error){$('#stToggle').disabled=false;$('#stMsg').textContent=r.error.message;return}
   closeStudentModal();await renderAdminStudents();toast(isRetired?'Estudiante reactivado.':'Estudiante retirado.');
  };
@@ -2534,6 +2527,7 @@ function uebraAppendInputSheets(wb,a,students,detail){
 async function downloadMySubjectGrades(a){
  if(!(await uebraEnsureExportLibrary('ExcelJS')))return;
  if(!a||!teacher)return;
+ const exportOwner=profile?.id;
  toast('Preparando archivo de calificaciones…');
  getUebraLogoExcel();
  let {data:students,error:se}=await sb.from('students').select('id,nombre,cedula').eq('course_id',a.course_id).eq('estado','ACTIVO').order('nombre');
@@ -2541,7 +2535,8 @@ async function downloadMySubjectGrades(a){
  students=students||[];
  const key=gradeSubjectKey(a.asignatura);
  const optionalCheck=await sb.rpc('is_third_bgu_optional',{p_course_id:a.course_id,p_asignatura:a.asignatura});
- const optional3=!optionalCheck.error&&!!optionalCheck.data;
+ if(optionalCheck.error){toast(optionalCheck.error.message,true);return;}
+ const optional3=!!optionalCheck.data;
  const subjectLabel=specialSubjectLabel(a.asignatura).replace(/^[^A-Za-zÁÉÍÓÚÑ]+/,'').trim();
  const teacherName=teacher.nombre||profile?.nombre||'';
  let headers=[],rows=[];
@@ -2592,9 +2587,9 @@ async function downloadMySubjectGrades(a){
      const su=x?.nota_sumativa==null?null:Number(x.nota_sumativa);
      const final=rr[tr].error||rr[tr].data==null?null:Number(rr[tr].data);
      parts.push(f,Number.isFinite(f)?Math.round(f*.70*100)/100:null,
-      su,Number.isFinite(su)?Math.round(su*.30*100)/100:null,final);
+      su,Number.isFinite(su)?Math.round(su*.30*100)/100:null,f===null||su===null?null:final);
     }
-    return [i+1,st.cedula||'',st.nombre,...parts,ar.error||ar.data==null?null:Number(ar.data)];
+    return [i+1,st.cedula||'',st.nombre,...parts,ar.error||ar.data==null||[4,9,14].some(i=>parts[i]===null)?null:Number(ar.data)];
    });
   }
 
@@ -2642,11 +2637,12 @@ async function downloadMySubjectGrades(a){
   try{let logo=await getUebraLogoExcel();if(logo){let imgId=wb.addImage(logo);ws.addImage(imgId,{tl:{col:0.15,row:0.05},ext:{width:90,height:60},editAs:'oneCell'})}}catch(e){}
 
   if(!['ANIMACION_LECTURA','OVP','TUTORIA'].includes(key)){const inputs=await uebraLoadExportInputs(a);uebraAppendInputSheets(wb,a,students,inputs)}
+  await v54CheckRoster(a.course_id,students,exportOwner);
   const buffer=await wb.xlsx.writeBuffer();const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`UEBRA_${excelSafeName(a.grado)}_${excelSafeName(subjectLabel)}_2026-2027.xlsx`.replace(/\s+/g,'_');document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('✓ Archivo institucional de calificaciones generado');
  }catch(e){console.error(e);toast('No se pudo generar el Excel: '+(e?.message||e),true)}
 }
 async function showTutorGradeConsolidated(c){
- let box=$('#gradesBody');box.innerHTML=`<div class="card"><div class="grade-head"><div class="grow"><h2>📊 Consolidado de Calificaciones</h2><div class="muted">${esc(c.grado)} · ${esc(c.jornada)}</div></div><button id="tutorConsolidatedBack">← Calificaciones</button></div></div><div id="consolidatedResult"><div class="card">Preparando consolidado…</div></div>`;$('#tutorConsolidatedBack').onclick=showGrades;consolidatedCourse={id:c.course_id,nombre:c.grado,jornada:c.jornada};let {data,error}=await sb.rpc('tutor_grade_consolidated',{p_course_id:c.course_id});if(error){$('#consolidatedResult').innerHTML='<div class="notice">No se pudo cargar el consolidado: '+esc(error.message)+'</div>';return}consolidatedRows=data||[];await enrichConsolidatedWithFinalGrades();await loadTutorSpecialResults(c.course_id,c.grado);renderGradeConsolidated();
+ let box=$('#gradesBody');box.innerHTML=`<div class="card"><div class="grade-head"><div class="grow"><h2>📊 Consolidado de Calificaciones</h2><div class="muted">${esc(c.grado)} · ${esc(c.jornada)}</div></div><button id="tutorConsolidatedBack">← Calificaciones</button></div></div><div id="consolidatedResult"><div class="card">Preparando consolidado…</div></div>`;$('#tutorConsolidatedBack').onclick=showGrades;consolidatedCourse={id:c.course_id,nombre:c.grado,jornada:c.jornada};let {data,error}=await sb.rpc('tutor_grade_consolidated',{p_course_id:c.course_id});if(error){$('#consolidatedResult').innerHTML='<div class="notice">No se pudo cargar el consolidado: '+esc(error.message)+'</div>';return}consolidatedRows=(data||[]).filter(r=>String(r.estado_estudiante||'').trim().toUpperCase()==='ACTIVO');await enrichConsolidatedWithFinalGrades();await loadTutorSpecialResults(c.course_id,c.grado);renderGradeConsolidated();
 }
 async function loadTutorSpecialResults(cid,courseName){
  // V3.3: una sola llamada a Supabase para todo el curso y los 3 trimestres.
@@ -2709,7 +2705,7 @@ async function loadGradeConsolidated(){
  result.innerHTML='<div class="card">Preparando consolidado…</div>';
  let {data,error}=await sb.rpc('admin_grade_consolidated',{p_course_id:cid});
  if(error){result.innerHTML='<div class="notice">No se pudo cargar el consolidado: '+esc(error.message)+'</div>';return}
- consolidatedRows=data||[];
+ consolidatedRows=(data||[]).filter(r=>String(r.estado_estudiante||'').trim().toUpperCase()==='ACTIVO');
  await enrichConsolidatedWithFinalGrades();
  let specialOk=await loadTutorSpecialResults(cid,label);
  if(!specialOk){result.innerHTML='<div class="notice">No se pudieron cargar las evaluaciones especiales del curso.</div>';return}
@@ -2811,7 +2807,15 @@ async function downloadGradeConsolidatedExcel(){
  const btn=$('#downloadGradeExcel');if(btn){btn.disabled=true;btn.textContent='Preparando Excel…'}
  await new Promise(requestAnimationFrame);
  try{
-  const p=pivotConsolidated(consolidatedRows);
+  // V53: verificar matrícula vigente nuevamente al descargar, sin modificar datos.
+  const courseId=consolidatedCourse.id, owner=profile?.id;
+  const active=await sb.from('students').select('id').eq('course_id',courseId).eq('estado','ACTIVO');
+  if(active.error)throw Error(active.error.message);
+  if(profile?.id!==owner||consolidatedCourse?.id!==courseId)throw Error('La sesión o el curso cambió.');
+  const ids=new Set((active.data||[]).map(s=>s.id));
+  const p=pivotConsolidated(consolidatedRows.filter(r=>ids.has(r.student_id)));
+  if(p.students.length!==ids.size)throw Error('El consolidado no contiene a todos los estudiantes activos. Actualice el consolidado antes de descargar.');
+  if(!p.students.length)throw Error('No hay estudiantes activos para exportar.');
   const wb=new ExcelJS.Workbook();wb.creator='Unidad Educativa Benjamín Ramírez Arteaga';wb.company='UEBRA';wb.subject='Consolidado de Calificaciones';wb.created=new Date();
   const ws=wb.addWorksheet(excelSafeName(`${consolidatedCourse.nombre} ${consolidatedCourse.jornada}`),{views:[{state:'frozen',xSplit:3,ySplit:7,topLeftCell:'D8',activeCell:'A8'}]});
   const academicStart=4, subjectCount=p.subjects.length, academicEnd=academicStart+subjectCount*6-1;
@@ -2867,6 +2871,7 @@ async function downloadGradeConsolidatedExcel(){
   const legendRow=8+p.students.length+2;ws.mergeCells(legendRow,1,legendRow,lastCol+1);let lc=ws.getCell(legendRow,1);lc.value='PAL = promedio anual ordinario. Supletorio se muestra desde 5.º EGB cuando corresponde. Final incorpora el resultado del supletorio: si se aprueba con nota ≥ 7,00, la calificación anual final queda en 7,00. Los promedios T1–T3 usan las asignaturas cuantitativas visibles y quedan pendientes si falta alguna nota. El promedio anual y la situación académica usan las calificaciones finales. Animación, OVP y Comportamiento no modifican el promedio académico.';lc.font={name:'Arial',italic:true,size:9,color:{argb:'FF667085'}};lc.alignment={wrapText:true,vertical:'middle'};lc.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF4F6F8'}};lc.border=border;ws.getRow(legendRow).height=30;
   // Logo institucional desde el mismo sitio (si está disponible). Si falla, el Excel se genera normalmente.
   try{let resp=await fetch('./logo-uebra.png',{cache:'force-cache'});if(resp.ok){let blob=await resp.blob(),buf=await blob.arrayBuffer();let imgId=wb.addImage({buffer:buf,extension:(blob.type||'').includes('jpeg')?'jpeg':'png'});ws.addImage(imgId,{tl:{col:1.45,row:0.05},ext:{width:200,height:133},editAs:'oneCell'})}}catch(e){}
+  await v54CheckRoster(courseId,active.data||[],owner);
   const buffer=await wb.xlsx.writeBuffer();const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`Consolidado_${consolidatedCourse.nombre}_${consolidatedCourse.jornada}_2026-2027.xlsx`.replace(/\s+/g,'_');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('✓ Consolidado institucional descargado');
  }catch(e){console.error(e);toast('No se pudo generar el Excel: '+(e?.message||e),true)}finally{if(btn){btn.disabled=false;btn.textContent='📥 Descargar consolidado'}}
 }
@@ -3613,4 +3618,4 @@ function mountV47E(courses){
  el('ePrint').onclick=()=>{if(!valid()||errors.length)return;const w=window.open('','_blank');if(!w){toast('Permite ventanas emergentes.',true);return}w.document.write(`<html lang="es"><head><title>Informe de seguimiento</title><style>body{font:12pt Arial;margin:24px}td,th{padding:6px}th{background:#dceaf7}tr{break-inside:avoid}thead{display:table-header-group}</style></head><body><h2>UNIDAD EDUCATIVA BENJAMÍN RAMÍREZ ARTEAGA</h2><h3>SEGUIMIENTO ACADÉMICO: REGISTRO DE NOTAS EN UEBRA+</h3><p>${esc(intro)}</p>${table}<p style="margin-top:60px">_________________________<br>Vicerrectorado</p></body></html>`);w.document.close();w.print()};
  }catch(e){if(valid())out.textContent='Error: '+e.message}finally{if(valid())el('eRun').disabled=false}};
 }
-</script><script src="./gestion-docentes.js"></script><script src="./rubrica-mejorada.js"></script><script src="./actividad-docentes.js"></script><script src="./v51.js"></script><script src="./v52.js"></script></body></html>
+</script><script src="./gestion-docentes.js"></script><script src="./rubrica-mejorada.js"></script><script src="./actividad-docentes.js"></script><script src="./v51.js"></script><script src="./v52.js"></script><script src="./v55.js"></script></body></html>
