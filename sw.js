@@ -1,5 +1,5 @@
 const CACHE_PREFIX='uebra-plus-';
-const CACHE=CACHE_PREFIX+'v60-r5';
+const CACHE=CACHE_PREFIX+'v60-r6';
 const CORE=['./','./index.html','./config.js','./mejoras.js','./gestion-docentes.js','./rubrica-mejorada.js','./v51.js','./v52.js','./v55.js','./v57.js','./v59.js','./v60.js','./v60.css','./actividad-docentes.js','./actividad-docentes.css','./aspecto-mejorado.css','./manifest.webmanifest','./logo-uebra.png','./icon-192.png','./icon-512.png'];
 const DOCUMENTS=['./document-assets/acta-junta.docx','./document-assets/informe-trimestral.docx','./document-assets/ministry-logo.png','./document-assets/certificate-header.png','./document-assets/certificate-watermark.jpg','./document-assets/planning-header.png'];
 const LIBRARIES=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2','https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js','https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'];
