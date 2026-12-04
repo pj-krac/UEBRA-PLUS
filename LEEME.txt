@@ -1,0 +1,1 @@
+R5: panel administrativo de cierre y reapertura. No requiere SQL nuevo. Probar en entorno separado. No cierra automáticamente. Solicitudes individuales, historial visual y bloqueo visual docente no incluidos. Verificar triggers y permisos antes de cerrar producción. Conservar archivos anteriores y colas de sincronización.
