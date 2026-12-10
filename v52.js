@@ -19,7 +19,7 @@ put(cell(5,0,0),'Análisis breve del rendimiento general del curso: '+summaries.
 
 async function v54CheckRoster(courseId,students,owner){
  if(profile?.id!==owner)throw Error('La sesión cambió.');
- const r=await sb.from('students').select('id').eq('course_id',courseId).eq('estado','ACTIVO').order('id');
+ const r=await v64RosterResult(courseId);
  if(r.error)throw Error(r.error.message);
  const expected=students.map(x=>x.id).sort().join('|'), actual=(r.data||[]).map(x=>x.id).sort().join('|');
  if(profile?.id!==owner||expected!==actual)throw Error('El listado vigente cambió. Vuelva a generar la descarga.');

@@ -4,7 +4,7 @@ async function v59DownloadDetail(trim,btn){
  btn.disabled=true;
  try{
   if(!(await uebraEnsureExportLibrary('ExcelJS'))||!valid())return;
-  const active=await uebraExportReadAll(()=>sb.from('students').select('id,nombre,cedula').eq('course_id',course.id).eq('estado','ACTIVO').order('id'));
+  const active=await v64Roster(course.id);
   active.sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
   const subjects=[...new Map(consolidatedRows.map(r=>[r.asignatura_normalizada,r.asignatura])).values()];
   if(!active.length||!subjects.length)throw Error('No hay estudiantes o asignaturas.');
