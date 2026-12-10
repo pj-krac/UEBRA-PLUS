@@ -1,4 +1,4 @@
-/* V63.4: Word local, sin escritura de datos académicos. */
+/* V63.5: Word local, sin escritura de datos académicos. */
 async function v63Download(cid,tr,button,status){
  const owner=profile?.id,valid=()=>owner&&profile?.id===owner&&button.isConnected;
  if(!cid||!valid())return;button.disabled=true;status.textContent='Consultando nómina…';
@@ -25,7 +25,14 @@ async function v63Download(cid,tr,button,status){
  function fill(row,values,header=false){const originals=direct(row,'tc');for(const c of originals)c.remove();for(let i=0;i<5;i++){const c=originals[Math.min(i,2)].cloneNode(true),cp=direct(c,'tcPr')[0];for(const n of all(c,'noWrap'))n.remove();let va=direct(cp,'vAlign')[0];if(!va){va=make('vAlign');cp.append(va);}attr(va,'val','center');const cw=direct(cp,'tcW')[0];attr(cw,'w',widths[i]);attr(cw,'type','dxa');const p=direct(c,'p')[0];put(p,values[i],true,header);const pp=direct(p,'pPr')[0];if(pp){for(const n of direct(pp,'ind'))n.remove();const ind=make('ind');attr(ind,'left','0');attr(ind,'right','0');attr(ind,'firstLine','0');pp.append(ind);let j=direct(pp,'jc')[0];if(!j){j=make('jc');pp.append(j);}attr(j,'val',header||i>=2?'center':'left');}if(!header&&i===2){const run=direct(p,'r')[0];const pr=direct(run,'rPr')[0];const t=direct(run,'t')[0];t.textContent='Sí ';for(const [symbol,txt] of [[true,'☐'],[false,'  No '],[true,'☐']]){const rr=make('r'),rp=pr.cloneNode(true),tt=make('t');if(symbol){const f=direct(rp,'rFonts')[0];for(const k of ['ascii','hAnsi','cs','eastAsia'])attr(f,k,'Segoe UI Symbol');}tt.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve');tt.textContent=txt;rr.append(rp,tt);p.append(rr);}}row.append(c);}rowprop(row,'cantSplit');const rp=direct(row,'trPr')[0];for(const h of direct(rp,'trHeight'))h.remove();const h=make('trHeight');attr(h,'val','850');attr(h,'hRule','exact');const th=direct(rp,'tblHeader')[0];rp.insertBefore(h,th||null);}
  fill(head,['ESTUDIANTE','REPRESENTANTE','ASISTIÓ','FECHA DE RECEPCIÓN','FIRMA'],true);rowprop(head,'tblHeader');
  for(const st of [...d.estudiantes].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'))){const row=sample.cloneNode(true);fill(row,[st.nombre,String(reps.get(st.id)||''),'','','']);table.append(row);}
- const sig=direct(direct(direct(tables[1],'tr')[0],'tc')[0],'p');put(sig[0],d.tutor,true);put(sig[1],'TUTOR/A',true,true);
+ const signature=tables[1], signatureRow=direct(signature,'tr')[0], signatureCells=direct(signatureRow,'tc'), signatureWidth=4535;
+ const signatureGrid=direct(signature,'tblGrid')[0], signatureCols=direct(signatureGrid,'gridCol');
+ attr(signatureCols[0],'w',signatureWidth);attr(direct(direct(signatureCells[0],'tcPr')[0],'tcW')[0],'w',signatureWidth);
+ const signaturePr=direct(signature,'tblPr')[0], signatureTotal=direct(signaturePr,'tblW')[0];attr(signatureTotal,'type','dxa');attr(signatureTotal,'w',signatureWidth+Number(signatureCols[1].getAttributeNS(W,'w')));
+ let signatureLayout=direct(signaturePr,'tblLayout')[0];if(!signatureLayout){signatureLayout=make('tblLayout');signaturePr.insertBefore(signatureLayout,direct(signaturePr,'tblLook')[0]||null);}attr(signatureLayout,'type','fixed');
+ const sig=direct(signatureCells[0],'p');put(sig[0],d.tutor,true);put(sig[1],'TUTOR/A',true,true);
+ for(const p of sig.slice(0,2)){const pp=direct(p,'pPr')[0];const ind=direct(pp,'ind')[0];if(ind){for(const k of ['left','right','firstLine'])attr(ind,k,'0');}let j=direct(pp,'jc')[0];if(!j){j=make('jc');pp.insertBefore(j,direct(pp,'rPr')[0]||null);}attr(j,'val','center');}
+ rowprop(signatureRow,'cantSplit');
  // Eliminar párrafos vacíos sobrantes antes de la firma, conservar espacio de firma.
  for(const i of [10,12])if(ps[i]&&!all(ps[i],'drawing').length&&!all(ps[i],'br').length)ps[i].remove();
  zip.file('word/document.xml',new XMLSerializer().serializeToString(xml));const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});if(!valid())return;
