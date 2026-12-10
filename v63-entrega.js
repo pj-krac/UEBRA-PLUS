@@ -1,5 +1,5 @@
 /* V63: Word local, sin escritura de datos académicos. */
-async function v63Download(cid,tr,date,button,status){
+async function v63Download(cid,tr,button,status){
  const owner=profile?.id,valid=()=>owner&&profile?.id===owner&&button.isConnected;
  if(!cid||!valid())return;button.disabled=true;status.textContent='Consultando nómina…';
  try{
@@ -7,7 +7,7 @@ async function v63Download(cid,tr,date,button,status){
  if(!valid())return;if(!d||d.curso?.id!==cid||!d.tutor||!d.estudiantes?.length)throw Error('No hay nómina activa o tutor asignado.');
  if(d.anio!=='2026-2027')throw Error('El membrete de la plantilla corresponde a 2026–2027. Actualice la plantilla para el nuevo año.');
  const reps=new Map();let note='';
- if(profile.rol==='ADMIN') {const f=await sb.rpc('admin_students_family_report',{p_jornada:null,p_course_id:cid,p_estado:'ACTIVO',p_vinculacion:null});if(!f.error){for(const x of f.data||[]){if(x.student_id&&x.representante)reps.set(x.student_id,x.representante);}}else note=' Representantes en blanco: consulta no disponible.';}
+ if(profile.rol==='ADMIN') {try{const f=await sb.rpc('admin_students_family_report',{p_jornada:null,p_course_id:cid,p_estado:'ACTIVO',p_vinculacion:null});if(!f.error){for(const x of f.data||[]){if(x.student_id&&x.representante)reps.set(x.student_id,x.representante);}}else note=' Representantes en blanco: consulta no disponible.';}catch(e){note=' Representantes en blanco: consulta no disponible.';}}
  if(!await uebraEnsureExportLibrary('JSZip'))throw Error('Biblioteca Word no disponible');if(!valid())return;
  const res=await fetch('./document-assets/entrega-informes.docx',{cache:'reload'});if(!res.ok)throw Error('Plantilla no disponible');const zip=await JSZip.loadAsync(await res.arrayBuffer());
  const xml=new DOMParser().parseFromString(await zip.file('word/document.xml').async('string'),'application/xml');const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -15,7 +15,7 @@ async function v63Download(cid,tr,date,button,status){
  const body=all(xml,'body')[0],ps=direct(body,'p'),tables=direct(body,'tbl');if(ps.length!==15||tables.length!==2)throw Error('Plantilla incompatible');
  function put(p,value){const old=all(p,'r')[0],rp=old&&direct(old,'rPr')[0],run=make('r');if(rp)run.append(rp.cloneNode(true));else{const pr=make('rPr'),font=make('rFonts');attr(font,'ascii','Century Gothic');attr(font,'hAnsi','Century Gothic');pr.append(font);run.append(pr);}const t=make('t');t.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve');t.textContent=value;run.append(t);for(const ch of [...p.children])if(ch.localName!=='pPr')ch.remove();p.append(run);}
  const trimester=['','PRIMER','SEGUNDO','TERCER'][tr];if(!trimester)throw Error('Trimestre inválido');
- const fecha=date?(()=>{const [y,m,day]=date.split('-');return `${Number(day)} días del mes de ${['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][Number(m)-1]} de ${y}`;})():'__________ días del mes de __________ de ______';
+ const fecha='__________ días del mes de __________ de ______';
  put(ps[1],trimester+' TRIMESTRE');put(ps[4],`En la ciudad de Cuenca, a los ${fecha}, previa convocatoria institucional, se procede a realizar la entrega de los informes de aprendizaje correspondientes al ${trimester.toLowerCase()} trimestre del año lectivo ${d.anio} a los padres de familia y/o representantes legales de los estudiantes.`);put(ps[8],`${d.curso.nombre} Jornada ${d.curso.jornada}`);
  const rows=direct(tables[0],'tr'),sample=rows[1].cloneNode(true);for(const row of rows.slice(1))row.remove();
  function rowprop(row,name){let p=direct(row,'trPr')[0];if(!p){p=make('trPr');row.prepend(p);}p.append(make(name));}rowprop(rows[0],'tblHeader');
@@ -27,4 +27,13 @@ async function v63Download(cid,tr,date,button,status){
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`ENTREGA_INFORMES_${d.curso.nombre}_${d.curso.jornada}_T${tr}.docx`.replace(/\s+/g,'_');document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);status.textContent=`Documento generado: ${d.estudiantes.length} estudiantes.${note} Representantes sin nombre disponible quedan en blanco.`;
  }catch(e){if(valid())status.textContent='No se pudo generar: '+e.message;}finally{if(valid())button.disabled=false;}
 }
-function v63Mount(host,getCourse){if(!host||host.querySelector('#v63Entrega'))return;const card=document.createElement('div');card.id='v63Entrega';card.className='card';card.innerHTML='<h3>Registro de entrega-recepción de informes</h3><p class="muted">Documento Word con nómina activa y firma del tutor. Fecha opcional.</p><div class="row" style="flex-wrap:wrap;gap:12px"><label>Trimestre<select><option value="1">Primero</option><option value="2">Segundo</option><option value="3">Tercero</option></select></label><label>Fecha de entrega<input type="date"></label><button class="primary" type="button">Descargar registro Word</button></div><p role="status" class="muted"></p>';host.append(card);const b=card.querySelector('button'),s=card.querySelector('select'),dt=card.querySelector('input'),out=card.querySelector('[role=status]');b.onclick=()=>{const cid=getCourse();if(!cid){out.textContent='Seleccione un grado y jornada.';return;}v63Download(cid,Number(s.value),dt.value,b,out);};}
+function v63Mount(host,getCourse){
+ if(!host||host.querySelector('#v63Entrega'))return;
+ const card=document.createElement('div');card.id='v63Entrega';card.className='card';
+ card.innerHTML='<h3>Registro de entrega-recepción de informes</h3><p class="muted">Documento Word con nómina activa y firma del tutor. La fecha se completa manualmente.</p><div class="report-filters"><label data-v63-course>Grado y jornada<select aria-label="Grado y jornada"></select></label><label>Trimestre<select data-v63-trim><option value="1">Primero</option><option value="2">Segundo</option><option value="3">Tercero</option></select></label></div><button class="primary" style="margin-top:12px" type="button">Descargar registro Word</button><p role="status" class="muted"></p>';
+ host.append(card);const b=card.querySelector('button'),s=card.querySelector('[data-v63-trim]'),out=card.querySelector('[role=status]'),label=card.querySelector('[data-v63-course]'),cs=label.querySelector('select'),source=host.querySelector('#docCourse');
+ if(source&&profile?.rol==='ADMIN'){
+  for(const opt of source.options)cs.append(opt.cloneNode(true));cs.value=source.value;
+ }else{const cid=getCourse();if(cid){const opt=new Option('Curso de tutoría seleccionado',cid);cs.append(opt);cs.value=cid;}label.hidden=true;}
+ b.onclick=()=>{const cid=cs.value;if(!cid){out.textContent='Seleccione un grado y jornada en este registro.';return;}v63Download(cid,Number(s.value),b,out);};
+}
