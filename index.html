@@ -2848,6 +2848,27 @@ function renderGradeConsolidated(){
  }
 
 }
+function v646AppendPeriods(wb,p,skills,evaluations,subtitle){
+ const map=new Map(evaluations.map(e=>[`${e.student_id}|${e.trimestre}|${e.habilidad_codigo}`,e.valor]));
+ const values=(st,t)=>skills.map(sk=>{const v=map.get(`${st.id}|${t}|${sk.codigo}`);return ['S','F','O','N'].includes(v)?v:null});
+ const special=[...(p.hasAnimation?[{label:'Animación a la Lectura',key:'animation'}]:[]),...(p.hasOvp?[{label:'OVP',key:'ovp'}]:[]),...(p.hasBehavior?[{label:'Acompañamiento Integral',key:'qual'},{label:'Comportamiento',key:'behavior'}]:[])];
+ const names=['Primer trimestre','T1 y T2','T1 T2 T3'];
+ for(let t=1;t<=3;t++){
+  const periods=Array.from({length:t},(_,i)=>i+1);
+  const hs=['N.º','Cédula','Estudiante',...p.subjects.flatMap(x=>periods.map(q=>x.label+' T'+q)),...special.flatMap(x=>periods.map(q=>x.label+' T'+q)),...periods.map(q=>'Promedio T'+q)];
+  const rs=p.students.map((st,i)=>[i+1,st.cedula,st.nombre,...p.subjects.flatMap(x=>periods.map(q=>st.grades[x.key]?.['t'+q])),...special.flatMap(x=>periods.map(q=>x.key==='qual'?socioLocal(values(st,q)).qual:st[x.key]?.['t'+q])),...periods.map(q=>st.promediosTrimestrales[q-1])]);
+  const w=r7Sheet(wb,names[t-1],subtitle,hs,rs);
+  hs.forEach((h,i)=>{if(h.startsWith('Comportamiento')){w.getColumn(i+1).width=45;rs.forEach((_,j)=>{w.getCell(j+8,i+1).alignment={horizontal:'left',vertical:'middle',wrapText:true};w.getRow(j+8).height=58;});}});
+ }
+ if(p.hasBehavior)for(let t=1;t<=3;t++){
+  const hs=['N.º','Cédula','Estudiante',...skills.map(sk=>sk.habilidad),'Promedio Cualitativo','Evaluación del Comportamiento'];
+  const rs=p.students.map((st,i)=>{const v=values(st,t);return [i+1,st.cedula,st.nombre,...v.map(x=>x??''),socioLocal(v).qual,st.behavior['t'+t]??null]});
+  const w=r7Sheet(wb,'Acompañamiento T'+t,subtitle,hs,rs,{title:'ACOMPAÑAMIENTO INTEGRAL EN EL AULA · T'+t,subject:'S = Siempre · F = Frecuentemente · O = Ocasionalmente · N = Nunca'});
+  w.getRow(7).height=64;w.getColumn(hs.length).width=48;
+  rs.forEach((_,i)=>{w.getRow(i+8).height=58;w.getCell(i+8,hs.length).alignment={horizontal:'left',vertical:'middle',wrapText:true};});
+ }
+}
+
 async function downloadGradeConsolidatedExcel(){
  if(!(await uebraEnsureExportLibrary('ExcelJS')))return;
  if(!consolidatedRows.length||!consolidatedCourse){toast('Primero carga un consolidado.',true);return}
@@ -2860,6 +2881,7 @@ async function downloadGradeConsolidatedExcel(){
   if(active.error)throw Error(active.error.message);
   if(profile?.id!==owner||consolidatedCourse?.id!==courseId)throw Error('La sesión o el curso cambió.');
   const ids=new Set((active.data||[]).map(s=>s.id));
+  if(!await loadTutorSpecialResults(courseId,consolidatedCourse.nombre)||profile?.id!==owner||consolidatedCourse?.id!==courseId)throw Error('No se pudieron verificar las evaluaciones especiales del curso.');
   const p=pivotConsolidated(consolidatedRows.filter(r=>ids.has(r.student_id)));
   if(p.students.length!==ids.size)throw Error('El consolidado no contiene a todos los estudiantes activos. Actualice el consolidado antes de descargar.');
   if(!p.students.length)throw Error('No hay estudiantes activos para exportar.');
@@ -2918,7 +2940,16 @@ async function downloadGradeConsolidatedExcel(){
   const legendRow=8+p.students.length+2;ws.mergeCells(legendRow,1,legendRow,lastCol+1);let lc=ws.getCell(legendRow,1);lc.value='PAL = promedio anual ordinario. Supletorio se muestra desde 5.º EGB cuando corresponde. Final incorpora el resultado del supletorio: si se aprueba con nota ≥ 7,00, la calificación anual final queda en 7,00. Los promedios T1–T3 usan las asignaturas cuantitativas visibles y quedan pendientes si falta alguna nota. El promedio anual y la situación académica usan las calificaciones finales. Animación, OVP y Comportamiento no modifican el promedio académico.';lc.font={name:'Arial',italic:true,size:9,color:{argb:'FF667085'}};lc.alignment={wrapText:true,vertical:'middle'};lc.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF4F6F8'}};lc.border=border;ws.getRow(legendRow).height=30;
   // Logo institucional desde el mismo sitio (si está disponible). Si falla, el Excel se genera normalmente.
 
-  for(let t=1;t<=3;t++){const periods=Array.from({length:t},(_,i)=>'t'+(i+1));const hs=['N.º','Cédula','Estudiante',...p.subjects.flatMap(x=>periods.map(q=>x.label+' '+q.toUpperCase())),...periods.map(q=>'Promedio '+q.toUpperCase())];const rs=p.students.map((st,i)=>[i+1,st.cedula,st.nombre,...p.subjects.flatMap(x=>periods.map(q=>st.grades[x.key]?.[q])),...periods.map(q=>consolidatedTrimesterAverage(st,p.subjects,q))]);r7Sheet(wb,['Primer trimestre','T1 y T2','T1 T2 T3'][t-1],`${consolidatedCourse.nombre} · ${consolidatedCourse.jornada}`,hs,rs);}
+  let skills=[],evaluations=[];
+  if(p.hasBehavior){
+   const result=await sb.rpc('socioemotional_skills_list');
+   if(result.error)throw Error(result.error.message);
+   skills=(result.data||[]).slice().sort((a,b)=>a.orden-b.orden);
+   if(skills.length!==9||new Set(skills.map(x=>x.codigo)).size!==9)throw Error('No están configuradas las nueve habilidades socioemocionales.');
+   evaluations=await uebraExportReadAll(()=>sb.from('socioemotional_evaluations').select('student_id,trimestre,habilidad_codigo,valor').eq('course_id',courseId).order('student_id').order('trimestre').order('habilidad_codigo'));
+  }
+  if(profile?.id!==owner||consolidatedCourse?.id!==courseId)throw Error('La sesión o el curso cambió.');
+  v646AppendPeriods(wb,p,skills,evaluations,`${consolidatedCourse.nombre} · ${consolidatedCourse.jornada}`);
   await v54CheckRoster(courseId,active.data||[],owner);
   await r7InstitutionalFinish(wb);
   const buffer=await r7WorkbookBuffer(wb);const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`Consolidado_${consolidatedCourse.nombre}_${consolidatedCourse.jornada}_2026-2027.xlsx`.replace(/\s+/g,'_');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('✓ Consolidado institucional descargado');
