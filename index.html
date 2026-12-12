@@ -2679,6 +2679,7 @@ async function downloadMySubjectGrades(a){
   if(headers.includes('T1 formativa /10')){for(let t=1;t<=3;t++){const indexes=[0,1,2];for(let j=0;j<t;j++)indexes.push(3+j*5,4+j*5,5+j*5,6+j*5,7+j*5);r7Sheet(wb,['Primer trimestre','T1 y T2','T1 T2 T3'][t-1],`${a.grado} · ${a.jornada}`,indexes.map(i=>headers[i]),rows.map(r=>indexes.map(i=>r[i])),{title:"REPORTE DE CALIFICACIONES · "+["PRIMER TRIMESTRE","T1 Y T2","T1 T2 T3"][t-1],subject:subjectLabel,teacher:teacherName});}}
   await v54CheckRoster(a.course_id,students,exportOwner);
   await r7InstitutionalFinish(wb);
+  v648AppendSubjectSiee(wb,subjectLabel,key,headers,rows);
   const buffer=await r7WorkbookBuffer(wb);const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`UEBRA_${excelSafeName(a.grado)}_${excelSafeName(subjectLabel)}_2026-2027.xlsx`.replace(/\s+/g,'_');document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('✓ Archivo institucional de calificaciones generado');
  }catch(e){console.error(e);toast('No se pudo generar el Excel: '+(e?.message||e),true)}
 }
@@ -2867,6 +2868,23 @@ function v646AppendPeriods(wb,p,skills,evaluations,subtitle){
   w.getRow(7).height=64;w.getColumn(hs.length).width=48;
   rs.forEach((_,i)=>{w.getRow(i+8).height=58;w.getCell(i+8,hs.length).alignment={horizontal:'left',vertical:'middle',wrapText:true};});
  }
+}
+
+function v648AppendSubjectSiee(wb,subjectLabel,key,headers,rows){
+ if(gradeSubjectKey(subjectLabel)==='COMPORTAMIENTO')return;
+ const periods=[1,2,3];
+ const indexes=periods.map(t=>headers.indexOf(key==='TUTORIA'?`T${t} · Acompañamiento`:headers.includes(`T${t} total /10`)?`T${t} total /10`:`T${t}`));
+ if(indexes.some(i=>i<0))throw Error('No se encontraron las calificaciones trimestrales para SIEE.');
+ const hs=['N.º','Cédula','Estudiante',...periods.map(t=>`${subjectLabel} T${t}`)];
+ const w=wb.addWorksheet('SIEE',{views:[{state:'frozen',xSplit:3,ySplit:1}]});
+ w.addRow(hs);
+ rows.forEach(r=>w.addRow([r[0],String(r[1]??''),r[2],...indexes.map(i=>r[i]==null||r[i]==='Pendiente'||(typeof r[i]==='number'&&!Number.isFinite(r[i]))?null:r[i])]));
+ w.getRow(1).font={name:'Century Gothic',bold:true,size:10};
+ w.getRow(1).height=30;w.getRow(1).alignment={vertical:'middle',wrapText:true};
+ hs.forEach((h,i)=>{w.getColumn(i+1).width=i===0?7:i===1?16:i===2?55:Math.max(18,Math.min(34,h.length+2));});
+ w.getColumn(2).numFmt='@';
+ w.eachRow((row,r)=>{if(r===1)return;row.eachCell(cell=>{cell.font={name:'Century Gothic',size:10};if(cell.col>3&&typeof cell.value==='number')cell.numFmt='0.00';});});
+ w.autoFilter={from:{row:1,column:1},to:{row:1,column:hs.length}};
 }
 
 function v647AppendSiee(wb,p,skills,evaluations){
@@ -3744,6 +3762,7 @@ function r7Sheet(wb,name,subtitle,headers,rows,meta={}){
 async function r7InstitutionalFinish(wb){
  const logo=await getUebraLogoExcel();const id=logo?wb.addImage(logo):null;
  for(const w of wb.worksheets){
+  if(w.name==='SIEE')continue;
   const last=w.columnCount; if(last<4)continue;
   for(let r=1;r<=Math.min(6,w.name.startsWith('Insumos')||w.name==='Detalle de insumos'?6: (w.getCell(6,1).value==='N.º'?5:6));r++){
    const c=w.getCell(r,1);if(!c.isMerged||typeof c.value!=='string')continue;const value=c.value;
