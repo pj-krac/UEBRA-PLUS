@@ -2869,6 +2869,24 @@ function v646AppendPeriods(wb,p,skills,evaluations,subtitle){
  }
 }
 
+function v647AppendSiee(wb,p,skills,evaluations){
+ const periods=[1,2,3];
+ const map=new Map(evaluations.map(e=>[`${e.student_id}|${e.trimestre}|${e.habilidad_codigo}`,e.valor]));
+ const subjects=p.subjects.filter(x=>gradeSubjectKey(x.label)!=='COMPORTAMIENTO');
+ const special=[...(p.hasAnimation?[{label:'Animación a la Lectura',key:'animation'}]:[]),...(p.hasOvp?[{label:'OVP',key:'ovp'}]:[]),...(p.hasBehavior?[{label:'Acompañamiento Integral',key:'qual'}]:[])];
+ const headers=['N.º','Cédula','Estudiante',...subjects.flatMap(x=>periods.map(t=>x.label+' T'+t)),...special.flatMap(x=>periods.map(t=>x.label+' T'+t))];
+ const w=wb.addWorksheet('SIEE',{views:[{state:'frozen',xSplit:3,ySplit:1}]});
+ w.addRow(headers);
+ p.students.forEach((st,i)=>w.addRow([i+1,String(st.cedula??''),st.nombre,...subjects.flatMap(x=>periods.map(t=>st.grades[x.key]?.['t'+t]??null)),...special.flatMap(x=>periods.map(t=>x.key==='qual'?socioLocal(skills.map(sk=>map.get(`${st.id}|${t}|${sk.codigo}`))).qual:st[x.key]?.['t'+t]??null))]));
+ w.getRow(1).font={name:'Century Gothic',bold:true,size:10};
+ w.getRow(1).height=30;
+ w.getRow(1).alignment={vertical:'middle',wrapText:true};
+ headers.forEach((h,i)=>{w.getColumn(i+1).width=i===0?7:i===1?16:i===2?55:Math.max(18,Math.min(34,h.length+2));});
+ w.getColumn(2).numFmt='@';
+ w.eachRow((row,r)=>{if(r===1)return;row.eachCell(cell=>{cell.font={name:'Century Gothic',size:10};if(cell.col>3&&typeof cell.value==='number')cell.numFmt='0.00';});});
+ w.autoFilter={from:{row:1,column:1},to:{row:1,column:headers.length}};
+}
+
 async function downloadGradeConsolidatedExcel(){
  if(!(await uebraEnsureExportLibrary('ExcelJS')))return;
  if(!consolidatedRows.length||!consolidatedCourse){toast('Primero carga un consolidado.',true);return}
@@ -2952,6 +2970,7 @@ async function downloadGradeConsolidatedExcel(){
   v646AppendPeriods(wb,p,skills,evaluations,`${consolidatedCourse.nombre} · ${consolidatedCourse.jornada}`);
   await v54CheckRoster(courseId,active.data||[],owner);
   await r7InstitutionalFinish(wb);
+  v647AppendSiee(wb,p,skills,evaluations);
   const buffer=await r7WorkbookBuffer(wb);const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`Consolidado_${consolidatedCourse.nombre}_${consolidatedCourse.jornada}_2026-2027.xlsx`.replace(/\s+/g,'_');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('✓ Consolidado institucional descargado');
  }catch(e){console.error(e);toast('No se pudo generar el Excel: '+(e?.message||e),true)}finally{if(btn){btn.disabled=false;btn.textContent='📥 Descargar consolidado'}}
 }
