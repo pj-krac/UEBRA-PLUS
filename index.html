@@ -2563,6 +2563,19 @@ function uebraAppendInputSheets(wb,a,students,detail){
  makeSheet('Detalle de insumos',['N.º','Cédula','Estudiante','Trimestre','Insumo','Tipo','Fecha','Nota original','Trabajo de refuerzo','Evaluación de mejora','Nota definitiva','Observación'],records,[6,16,38,12,35,25,16,16,18,18,18,40]);
 }
 
+function v649IsNapExportStudent(a,st){
+ const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toUpperCase();
+ const name=norm(st.nombre),grade=norm(a.grado),shift=norm(a.jornada);
+ return (name==='GRACIA PEREZ DANNA SOPHIA'&&grade==='SEGUNDO EGB'&&shift==='MATUTINA')||
+ (name==='GUAMAN ZAMBRANO ANGHY MICAELA'&&grade==='NOVENO EGB'&&shift==='VESPERTINA');
+}
+function v649ExportParts(x,result,nap){
+ const f=x?.promedio_formativo==null?null:Number(x.promedio_formativo);
+ const su=x?.nota_sumativa==null?null:Number(x.nota_sumativa);
+ const final=result.error||result.data==null?null:Number(result.data);
+ if(nap)return [null,null,null,null,Number.isFinite(final)?final:null];
+ return [f,Number.isFinite(f)?Math.round(f*.70*100)/100:null,su,Number.isFinite(su)?Math.round(su*.30*100)/100:null,f===null||su===null?null:final];
+}
 async function downloadMySubjectGrades(a){
  if(!(await uebraEnsureExportLibrary('ExcelJS')))return;
  if(!a||!teacher)return;
@@ -2622,11 +2635,7 @@ async function downloadMySubjectGrades(a){
     const parts=[];
     for(let tr=0;tr<3;tr++){
      const x=componentMaps[tr].get(st.id);
-     const f=x?.promedio_formativo==null?null:Number(x.promedio_formativo);
-     const su=x?.nota_sumativa==null?null:Number(x.nota_sumativa);
-     const final=rr[tr].error||rr[tr].data==null?null:Number(rr[tr].data);
-     parts.push(f,Number.isFinite(f)?Math.round(f*.70*100)/100:null,
-      su,Number.isFinite(su)?Math.round(su*.30*100)/100:null,f===null||su===null?null:final);
+     parts.push(...v649ExportParts(x,rr[tr],v649IsNapExportStudent(a,st)));
     }
     return [i+1,st.cedula||'',st.nombre,...parts,ar.error||ar.data==null||[4,9,14].some(i=>parts[i]===null)?null:Number(ar.data)];
    });
@@ -2653,7 +2662,7 @@ async function downloadMySubjectGrades(a){
   const hr=ws.getRow(7);headers.forEach((h,i)=>{let c=hr.getCell(i+1);c.value=h;c.font={name:'Arial',size:9,bold:true,color:{argb:'FF163A5F'}};c.fill=headFill;c.border=border;c.alignment={horizontal:'center',vertical:'middle',wrapText:true}});hr.height=30;
 
   rows.forEach((vals,i)=>{
-   const row=ws.getRow(8+i);vals.forEach((v,j)=>row.getCell(j+1).value=v==null?'Pendiente':v);row.height=25;
+   const row=ws.getRow(8+i);vals.forEach((v,j)=>row.getCell(j+1).value=v==null?(v649IsNapExportStudent(a,students[i])&&/formativa|sumativa|aporte/.test(headers[j])?null:'Pendiente'):v);row.height=25;
    for(let c=1;c<=lastCol;c++){let cell=row.getCell(c);cell.font={name:'Arial',size:9};cell.border=border;cell.alignment={vertical:'middle',horizontal:c===3?'left':'center',wrapText:key==='TUTORIA'&&c>=4};if(i%2===1)cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF8FAFC'}}}
    row.getCell(2).numFmt='@';
    if(!['OVP','TUTORIA'].includes(key)){
