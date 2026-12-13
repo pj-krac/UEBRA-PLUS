@@ -1,0 +1,3 @@
+Primero probar en UEBRA Test: respaldar base y archivos, ejecutar V65_BIENESTAR.sql y subir index.html, sw.js, v65.js, v65.css. No ejecutar migraciones antiguas.
+Encuesta voluntaria, una respuesta por docente y fecha de Ecuador, editable durante el día. Se solicita una vez por sesión de navegador si no hay respuesta. Administración consulta agregados con supresión de grupos pequeños. No es anonimato frente al operador de base de datos. Definir retención y acceso antes de producción. No usar para evaluación laboral.
+Pendiente prueba real de SQL, permisos, login, navegación móvil, exportaciones, NAP, actas y offline.
