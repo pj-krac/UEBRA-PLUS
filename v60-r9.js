@@ -4,7 +4,7 @@ const rpc=async(n,p={})=>{const r=await sb.rpc(n,p);if(r.error)throw Error(r.err
 const online=()=>{if(!navigator.onLine)throw Error('Se requiere conexión a internet.');};
 const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=async()=>{b.disabled=true;try{online();await fn()}catch(e){toast(e.message,true)}finally{b.disabled=false}};return b};
 const note=(host,t)=>{const p=document.createElement('p');p.textContent=t;host.append(p);return p};
-const state=async(t)=>{online();const d=await rpc('v60_r8_period_status');const r=d.find(x=>Number(x.trimestre)===t);if(!r||typeof r.bloqueado!=='boolean')throw Error('Estado trimestral no disponible');return r.bloqueado};
+const state=async(t)=>{online();const d=await rpc('v68_status',{p_course_id:gradeAssignment.course_id});const r=d.find(x=>Number(x.trimestre)===t);if(!r||typeof r.bloqueado!=='boolean')throw Error('Estado trimestral no disponible');return r.bloqueado};
 const disable=(host,selector)=>host.querySelectorAll(selector).forEach(x=>x.disabled=true);
 async function rows(host,selector,field,records,component,refresh,a,t,owner){
  const requests=await rpc('v60_r8_my_requests',{p_trimestre:t});
