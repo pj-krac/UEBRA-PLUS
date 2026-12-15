@@ -1,5 +1,5 @@
 const CACHE_PREFIX='uebra-plus-';
-const CACHE=CACHE_PREFIX+'v68-2-1-prod';
+const CACHE=CACHE_PREFIX+'v68-2-2-prod';
 const CORE=['./v68.js?v=68-2-1','./connect.js?v=66','./connect.css?v=66','./v65.js?v=65.6','./v65.css?v=65.6','./','./index.html','./config.js','./mejoras.js','./gestion-docentes.js','./rubrica-mejorada.js','./v51.js','./v52.js','./v55.js','./v57.js','./v59.js','./v60.js','./v60-r8-report.js','./v60-r9.js?v=68-2-1','./v62-nap.js','./v63-entrega.js','./v631-actas.js','./v60.css','./actividad-docentes.js','./actividad-docentes.css','./aspecto-mejorado.css','./manifest.webmanifest','./logo-uebra.png','./icon-192.png','./icon-512.png'];
 const DOCUMENTS=['./document-assets/acta-compromiso.docx','./document-assets/entrega-informes.docx','./document-assets/acta-junta.docx','./document-assets/informe-trimestral.docx','./document-assets/ministry-logo.png','./document-assets/certificate-header.png','./document-assets/certificate-watermark.jpg','./document-assets/planning-header.png'];
 const LIBRARIES=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2','https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js','https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'];
