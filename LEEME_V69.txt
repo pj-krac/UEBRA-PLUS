@@ -1,0 +1,10 @@
+UEBRA+ V69 — actualización parcial de interfaz, candidata a TEST.
+Archivos: index.html, sw.js, v69.js, v69.css.
+1. Respaldar la versión actual de GitHub. No ejecutar SQL de escritura.
+2. Reemplazar los cuatro archivos en TEST, juntos, en la raíz.
+3. Abrir con conexión, cerrar y reabrir la PWA para actualizar el service worker. No borrar almacenamiento ni pendientes offline.
+4. Verificar inicio con sesión vigente, sin sesión, contraseña temporal, sesión vencida, cierre de sesión y asistencia offline preparada.
+5. Verificar accesos por rol, inicio, asistencia, novedades con cambios rápidos de curso/docente, y envío de prueba únicamente con datos ficticios.
+6. Verificar móvil y escritorio, mensajes motivacionales y efectos festivos.
+7. Si pasa las pruebas, publicar los mismos cuatro archivos en producción. Para revertir, restaurar los cuatro archivos del respaldo (los dos nuevos pueden quedar sin referencia).
+Limitaciones: validación de sintaxis JS, no pruebas de navegador ni Supabase. No incluye módulo de integridad V69 ni cambios de importación o vinculación. No modifica la autenticación del servidor ni garantiza acceso instantáneo.

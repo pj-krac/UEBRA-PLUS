@@ -1,0 +1,30 @@
+#login.v69-restoring .login>.field,#login.v69-restoring #signin,#login.v69-restoring #loginmsg+button{display:none!important}
+#login.v69-restoring #loginmsg{text-align:center;font-weight:600;color:#173f6b}
+#app .v69-profile{position:relative;color:#fff;flex:none}
+#app .v69-profile summary{cursor:pointer;padding:10px;border:1px solid #8298ae;border-radius:10px;color:#fff;font-size:13px;list-style:none}
+#app .v69-profile-panel{position:absolute;right:0;top:100%;z-index:1200;background:#173b60;color:#fff;padding:14px;border-radius:12px;width:min(280px,80vw);box-shadow:0 8px 24px #0004;display:grid;gap:10px}
+#app .v69-profile-panel #who{color:#fff;white-space:normal;margin:0}
+#app .v69-profile-panel button{width:100%;white-space:normal}
+#app header .app-brand .ms-greeting{display:none!important}
+#app .v69-back{display:none}
+#app:not(.v69-attendance) #hoy #todayclasses,#app:not(.v69-attendance) #hoy #attendance{display:none!important}
+#app.v69-attendance #hoy .r7Home,#app.v69-attendance #v65Welcome{display:none!important}
+#app.v69-attendance #hoy .v69-back{display:inline-block;margin-bottom:10px}
+#app #todayclasses{scroll-margin-top:var(--uebra-header-height,90px)}
+#app .r7Quick button[hidden]{display:none!important}
+@media(max-width:1099px){
+#app>header{padding:8px 12px!important;gap:8px!important;flex-wrap:nowrap!important;align-items:center!important}
+#app>header .app-brand{flex:1;min-width:0!important;gap:7px!important}
+#app>header .app-brand img{width:34px!important;height:34px!important}
+#app>header .app-brand-title{font-size:22px!important;margin:0!important}
+#app>header .app-brand-subtitle{display:none!important}
+#app>header .v60-release{font-size:10px!important}
+#app>header #sync{font-size:0!important;padding:6px!important}
+#app>header #sync::first-letter{font-size:14px}
+#app>header #r7NavToggle{width:auto!important;min-width:36px!important;flex:0 0 auto!important;padding:8px!important;font-size:18px!important}
+#app .r7Quick{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+#app .r7Quick button{min-height:78px!important;font-size:12px!important;padding:8px 3px!important}
+#app #v65Welcome{padding:15px!important}
+#app #v65Welcome h2{font-size:21px!important;line-height:1.2}
+#app #v65Welcome p{font-size:14px!important;margin:8px 0!important}
+}
