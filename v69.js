@@ -12,3 +12,16 @@ const toggle=header.querySelector('#r7NavToggle');if(toggle)toggle.textContent='
 const moveSeason=()=>{const b=header.querySelector('.app-brand .ms-toggle');if(b){const existing=panel.querySelector('.ms-toggle');if(existing)existing.remove();panel.append(b)}};moveSeason();new MutationObserver(moveSeason).observe(header.querySelector('.app-brand'),{childList:true,subtree:true});
 const old=window.v65Welcome;window.v65Welcome=async()=>{await old?.();syncHome()};
 })();
+
+(()=>{'use strict';
+const app=document.querySelector('#app'),tabs=app.querySelector('.tabs'),quick=app.querySelector('.r7Quick');
+const admin=tabs.querySelector('[data-tab="admin"]');
+if(!admin||!quick)return;
+const nav=document.createElement('button');nav.type='button';nav.className='tab hide';nav.textContent='Secretaría';
+const shortcut=document.createElement('button');shortcut.type='button';shortcut.textContent='Secretaría';shortcut.hidden=true;
+const open=()=>{if(!r7Admin()||admin.classList.contains('hide')||admin.disabled)return;admin.click();showStudents();};
+nav.onclick=open;shortcut.onclick=open;tabs.append(nav);quick.append(shortcut);
+const sync=()=>{const visible=r7Admin()&&!admin.classList.contains('hide');nav.classList.toggle('hide',!visible);shortcut.hidden=!visible;nav.disabled=shortcut.disabled=admin.disabled;};
+new MutationObserver(sync).observe(admin,{attributes:true,attributeFilter:['class','disabled']});new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['class']});sync();
+app.querySelector('.v60-release').textContent='V69.2 · PREMIUM';
+})();
