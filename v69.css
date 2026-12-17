@@ -19,8 +19,8 @@
 #app>header .app-brand-title{font-size:22px!important;margin:0!important}
 #app>header .app-brand-subtitle{display:none!important}
 #app>header .v60-release{font-size:10px!important}
-#app>header #sync{font-size:0!important;padding:6px!important}
-#app>header #sync::first-letter{font-size:14px}
+#app>header #sync{font-size:12px!important;padding:7px 10px!important;white-space:normal!important;max-width:100%;color:#fff!important}
+
 #app>header #r7NavToggle{width:auto!important;min-width:36px!important;flex:0 0 auto!important;padding:8px!important;font-size:18px!important}
 #app .r7Quick{grid-template-columns:repeat(3,minmax(0,1fr))!important}
 #app .r7Quick button{min-height:78px!important;font-size:12px!important;padding:8px 3px!important}
@@ -28,3 +28,5 @@
 #app #v65Welcome h2{font-size:21px!important;line-height:1.2}
 #app #v65Welcome p{font-size:14px!important;margin:8px 0!important}
 }
+
+#app>header #sync{cursor:pointer;line-height:1.3}
