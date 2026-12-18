@@ -1,4 +1,4 @@
-/* UEBRA+ V70.9 — Referencias unificadas para pantalla y ambos Excel; catálogo original intacto. */
+/* UEBRA+ V70.10 — Todas las destrezas en mayúsculas en pantalla y ambos Excel; catálogo original intacto. */
 (()=>{
 'use strict';
 const app=document.querySelector('#app'),gradeSection=document.querySelector('#calificaciones');
@@ -12,7 +12,7 @@ const school='UNIDAD EDUCATIVA BENJAMÍN RAMÍREZ ARTEAGA';
 const day=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Guayaquil',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
 const rpc=async(n,p={})=>{if(!navigator.onLine||!profile?.activo)throw Error('Se requiere una sesión activa y conexión a internet.');const owner=profile.id;const r=await sb.rpc(n,p);if(profile?.id!==owner)throw Error('La sesión cambió');if(r.error)throw Error(r.error.message);return r.data};
 const d=document.createElement('section');d.id='v70Dialog';d.setAttribute('aria-label','Inicial y Preparatoria');
-d.innerHTML='<div class="v70head"><div><small>UEBRA+ · V70.9</small><h2>Inicial y Preparatoria</h2></div><button type="button" data-v="close" aria-label="Volver a Calificaciones">← Calificaciones</button></div><div class="v70body"><div class="v70fixed"><p data-v="status" role="status" aria-live="polite"></p><div data-v="filters"></div><div data-v="toolbar"></div></div><div data-v="content"></div></div>';
+d.innerHTML='<div class="v70head"><div><small>UEBRA+ · V70.10</small><h2>Inicial y Preparatoria</h2></div><button type="button" data-v="close" aria-label="Volver a Calificaciones">← Calificaciones</button></div><div class="v70body"><div class="v70fixed"><p data-v="status" role="status" aria-live="polite"></p><div data-v="filters"></div><div data-v="toolbar"></div></div><div data-v="content"></div></div>';
 
 const e=k=>d.querySelector('[data-v="'+k+'"]'), status=t=>{e('status').textContent=t};
 const fixed=d.querySelector('.v70fixed');
@@ -93,7 +93,7 @@ document.addEventListener('click',evt=>{
  if(busy||(dirty.size&&!confirm('Hay cambios sin guardar. ¿Salir sin guardarlos?'))){evt.preventDefault();evt.stopImmediatePropagation();return}
  resetWorkspace();
 },true);
-app.querySelector('.v60-release').textContent='V70.9 · ACADÉMICA';
+app.querySelector('.v60-release').textContent='V70.10 · ACADÉMICA';
 const legacyGrades=showGrades;
 let gradeRequest=0;
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
@@ -316,9 +316,9 @@ function curriculumCode(value){
 function sieeReferenceHeader(value){
  const original=String(value??'');
  const found=original.match(/^Ref\.\s*(I\.[A-Z]+(?:\.[A-Z0-9]+)+\.)\s+([\s\S]+)$/i);
- // Las destrezas sin Ref. quedan literales. Para Ref., se mueve únicamente
- // la referencia al final, con el estilo de encabezado observado en SIEE.
- if(!found)return original;
+ // Todas las destrezas se muestran en mayúsculas; los códigos y el texto del catálogo no cambian.
+ // Para Ref., se conserva el formato de referencia al final utilizado por SIEE.
+ if(!found)return original.toLocaleUpperCase('es-EC');
  // La captura de Preparatoria muestra este encabezado con punto y un espacio tras REF.
  if(found[1]==='I.CI.0.26.47.'&&found[2]==='Muestra autonomía progresiva y seguridad en movimientos con ambos lados del cuerpo.')
   return found[2].toLocaleUpperCase('es-EC')+' (REF. '+found[1]+')';
