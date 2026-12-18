@@ -1,0 +1,11 @@
+V70.1 — Validación local
+PASS · JavaScript: index integra v70-calculo.js antes de v70.js; service worker V70.1.
+PASS · Catálogo: 238 indicadores, mismo texto y orden de los Excel fuente.
+PASS · Diez equivalencias y nueve límites de aproximación (x,49 / x,50).
+PASS · Exclusión de vacíos y media anual ponderada por valoración original.
+PASS · Hojas SIEE y Acompañamiento separadas; sin datos de identificación en SIEE.
+PASS · Prueba unitaria de armado del libro con objetos simulados, incluyendo
+       restricción de hojas socioemocionales a administración/tutoría.
+PASS · ZIP íntegro.
+PENDIENTE · Prueba real en Supabase, navegador, impresión y carga mediante
+            extensión con el SIEE. Ver LEEME y diagnóstico antes de instalar.
