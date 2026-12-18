@@ -1,4 +1,4 @@
-/* UEBRA+ V70.3 — módulo aislado. Sin escrituras en las tablas de calificaciones existentes. */
+/* UEBRA+ V70.5 — módulo aislado. Sin escrituras en las tablas de calificaciones existentes. */
 (()=>{
 'use strict';
 const app=document.querySelector('#app'),gradeSection=document.querySelector('#calificaciones');
@@ -12,7 +12,7 @@ const school='UNIDAD EDUCATIVA BENJAMÍN RAMÍREZ ARTEAGA';
 const day=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Guayaquil',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
 const rpc=async(n,p={})=>{if(!navigator.onLine||!profile?.activo)throw Error('Se requiere una sesión activa y conexión a internet.');const owner=profile.id;const r=await sb.rpc(n,p);if(profile?.id!==owner)throw Error('La sesión cambió');if(r.error)throw Error(r.error.message);return r.data};
 const d=document.createElement('section');d.id='v70Dialog';d.setAttribute('aria-label','Inicial y Preparatoria');
-d.innerHTML='<div class="v70head"><div><small>UEBRA+ · V70.3</small><h2>Inicial y Preparatoria</h2></div><button type="button" data-v="close" aria-label="Volver a Calificaciones">← Calificaciones</button></div><div class="v70body"><p data-v="status" role="status" aria-live="polite"></p><div data-v="content"></div></div>';
+d.innerHTML='<div class="v70head"><div><small>UEBRA+ · V70.5</small><h2>Inicial y Preparatoria</h2></div><button type="button" data-v="close" aria-label="Volver a Calificaciones">← Calificaciones</button></div><div class="v70body"><p data-v="status" role="status" aria-live="polite"></p><div data-v="content"></div></div>';
 
 const e=k=>d.querySelector('[data-v="'+k+'"]'), status=t=>{e('status').textContent=t};
 let owner=null,data=null,courses=[],dirty=new Map(),busy=false,group=1,term=1,course='',epoch=0,skills=[],socioError='';
@@ -46,17 +46,13 @@ function suggestion(id,t,g,draft,annual=false){
  const periods=annual?[1,2,3]:[t];
  return V70Calc.fromRecords(list,periods.map(n=>n===t&&draft!==undefined?draft:noteMap(id,n,g)))
 }
-function referenceHtml(r){return r.letter?'<strong>'+h(r.letter)+'</strong> <small>('+h(r.average.toFixed(2).replace('.',','))+' · '+r.count+'/'+r.expected+')</small>'+(r.count<r.expected?'<small>Parcial · sin blancos</small>':''):'<small>Sin valoraciones</small>'}
-function summaryField(s,r,annual,write){
- const f=annual?'annual':'summary',x=suggestion(s.id,term,group,undefined,annual);
- return '<td class="v70summary"><div data-ref="'+f+'">'+referenceHtml(x)+'</div><select aria-label="'+h((annual?'Valoración anual de ':'Valoración global de ')+s.nombre)+'" data-'+f+' '+(write?'':'disabled')+'>'+options(annual?r.anual:r.resumen)+'</select>'+(write?'<button type="button" data-apply="'+f+'" '+(!x.letter?'disabled':'')+'>Usar referencia</button>':'')+'</td>'
-}
+// Valoración calculada, nunca una entrada editable. Los blancos no son cero.
+function referenceHtml(r){return r.letter?'<strong>'+h(r.letter)+'</strong><small>'+r.count+'/'+r.expected+' valoradas</small>':'<small>Sin notas</small>'}
+function summaryField(s,annual){const f=annual?'annual':'summary';return '<td class="v70summary"><div data-ref="'+f+'">'+referenceHtml(suggestion(s.id,term,group,undefined,annual))+'</div></td>'}
 function rowDraft(row){const n={};row.querySelectorAll('[data-item]').forEach(s=>{if(s.value)n[s.dataset.item]=s.value});return n}
-function updateReferences(row,notes){for(const f of ['summary','annual']){const label=row.querySelector('[data-ref="'+f+'"]');if(!label)continue;const r=suggestion(row.dataset.student,term,group,notes,f==='annual');label.innerHTML=referenceHtml(r);const apply=row.querySelector('[data-apply="'+f+'"]');if(apply)apply.disabled=!r.letter}}
-function applyReferences(onlyPending=true){if(!valid()||!writable()||group<=0||busy)return;
- for(const row of e('workspace').querySelectorAll('tr[data-student]'))for(const f of ['summary','annual']){const select=row.querySelector('[data-'+f+']');if(!select||onlyPending&&select.value)continue;const r=suggestion(row.dataset.student,term,group,rowDraft(row),f==='annual');if(r.letter){select.value=r.letter;change({target:select})}}
- status('Referencias aplicadas a las valoraciones pendientes; verifica y guarda los cambios.')
-}
+function updateReferences(row,notes){for(const f of ['summary','annual']){const label=row.querySelector('[data-ref="'+f+'"]');if(label)label.innerHTML=referenceHtml(suggestion(row.dataset.student,term,group,notes,f==='annual'))}}
+// Se preserva el texto curricular completo en el catálogo y Excel/SIEE; sólo se retira el prefijo de código de la vista.
+function skillText(value){const text=String(value??'');const without=text.replace(/^(?:Ref\.\s*)?I\.[A-Z]+(?:\.[A-Z0-9]+)*\.\s+/i,'');return without||text}
 async function goSocio(){if(busy||!valid()||!full())return;if(dirty.size&&!confirm('Hay cambios sin guardar. ¿Salir sin guardarlos?'))return;const cid=course,session=owner;resetWorkspace();await showGrades();if(profile?.id!==session||gradeSection.classList.contains('hide')||gradeAssignment!==null)return;const target=[...document.querySelectorAll('#gradesBody .grade-card[data-course-id]')].find(card=>card.dataset.courseId===cid&&card.dataset.subjectKey==='TUTORIA')?.querySelector('[data-grade-open]');if(target)target.click();else toast('No se encontró la asignación de Acompañamiento Integral para este curso. Consulta con Administración.')}
 
 function resetWorkspace(){epoch++;dirty.clear();data=null;skills=[];socioError='';courses=[];owner=null;busy=false;e('content').replaceChildren();d.remove()}
@@ -71,7 +67,7 @@ document.addEventListener('click',evt=>{
  if(busy||(dirty.size&&!confirm('Hay cambios sin guardar. ¿Salir sin guardarlos?'))){evt.preventDefault();evt.stopImmediatePropagation();return}
  resetWorkspace();
 },true);
-app.querySelector('.v60-release').textContent='V70.3 · ACADÉMICA';
+app.querySelector('.v60-release').textContent='V70.5 · ACADÉMICA';
 const legacyGrades=showGrades;
 let gradeRequest=0;
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
@@ -159,21 +155,19 @@ function render(){if(!valid()||!data)return;dirty.clear();const w=e('workspace')
  status((socioView?'Acompañamiento Integral · Consulta.':!data.curso.escritura.includes(group)?'Solo consulta · Registro reservado al docente asignado.':locked()?'🔒 Trimestre cerrado: solo consulta de tu ámbito asignado.':write?'Trimestre abierto · Puedes registrar calificaciones de tu ámbito.':'Solo consulta.')+' · '+data.estudiantes.length+' estudiantes');
  const drows=data.estudiantes.map((s,i)=>{
   const r=record(s.id,term,group)||{notas:{}};const cells=socioView?(socioError?'<td>Configuración no disponible</td>':getSocio(s.id,term).values.map(v=>'<td>'+h(v)+'</td>').join('')+'<td>'+h(getSocio(s.id,term).qual)+'</td><td class="v70behavior">'+h(getSocio(s.id,term).behavior)+'</td>'):group===0?'<td><textarea data-note maxlength="1500" '+(readOnly?'disabled':'')+' placeholder="Recomendación del trimestre">'+h(r.recomendacion)+'</textarea></td>':
-  cat.map(c=>'<td><select aria-label="'+h(s.nombre+' — '+c.descripcion)+'" data-item="'+c.indicador+'" '+(readOnly?'disabled':'')+'>'+options(r.notas?.[String(c.indicador)])+'</select></td>').join('')+
-  summaryField(s,r,false,write)+(term===3?summaryField(s,r,true,write):'');
+  cat.map(c=>'<td class="v70skill-cell"><select aria-label="'+h(s.nombre+' — '+c.descripcion)+'" data-item="'+c.indicador+'" '+(readOnly?'disabled':'')+'>'+options(r.notas?.[String(c.indicador)])+'</select></td>').join('')+
+  summaryField(s,false)+(term===3?summaryField(s,true):'');
   return '<tr data-student="'+h(s.id)+'"><th scope="row">'+(i+1)+'. '+h(s.nombre)+'</th>'+cells+'</tr>'
  }).join('');
- const hdr=socioView?(socioError?'<th>Configuración no disponible</th>':skills.map(k=>'<th title="'+h(k.habilidad)+'">'+h(k.habilidad)+'</th>').join('')+'<th>Valoración</th><th>Comportamiento</th>'):group===0?'<th>Recomendaciones</th>':cat.map(c=>'<th title="'+h(c.descripcion)+'">'+h(c.descripcion.match(/^(?:Ref\.\s*)?I\.[\w.]+/)?.[0]||('Destreza '+c.indicador))+'</th>').join('')+'<th>Valoración global</th>'+(term===3?'<th>Anual</th>':'');
- w.innerHTML='<div class="v70actions">'+(write?'<button class="primary" data-v="save" disabled>Guardar cambios</button>':'')+(write&&group>0?'<button data-v="apply-all">Aplicar referencias a pendientes de todo el grado</button>':'')+(group!==0?'<button data-v="excel">Descargar Excel + SIEE</button>':'')+(socioView&&data.curso.tutor&&teacher?'<button data-v="go-socio">Registrar Acompañamiento</button>':'')+'<button data-v="reload">Actualizar</button>'+(full()?'<button type="button" data-v="jump-docs">Informes de aprendizaje ↓</button>':'')+'<span data-v="progress"></span></div>'+
-  (group>0?'<details class="v70catalog"><summary>Consultar las '+cat.length+' destrezas del bloque</summary><ol>'+cat.map(x=>'<li>'+h(x.descripcion)+'</li>').join('')+'</ol></details><p class="muted">La referencia se calcula con las destrezas registradas, sin considerar blancos como cero. El docente confirma la valoración del informe; el cálculo anual utiliza todas las destrezas de T1–T3 sin redondeos intermedios.</p>':socioView?'<p class="muted">Registro reutilizado del módulo institucional: S = Siempre, F = Frecuentemente, O = Ocasionalmente, N = Nunca. '+h(socioError||'Acompañamiento y comportamiento no participan en el promedio curricular.')+'</p>':'')+
-  '<div class="v70tools"><label>Buscar estudiante<input type="search" data-v="search" placeholder="Escribe nombres o apellidos" autocomplete="off"></label><span data-v="shown" aria-live="polite"></span><div class="v70scroll"><button type="button" data-v="left" aria-label="Ver columnas anteriores">← Anterior</button><button type="button" data-v="right" aria-label="Ver columnas siguientes">Siguiente →</button>'+(group>0?'<button type="button" data-v="end">Valoración global →</button>':'')+'</div></div><div class="v70table" tabindex="0" aria-label="Registro de calificaciones, desplazable"><table><thead><tr><th>Estudiante</th>'+hdr+'</tr></thead><tbody>'+drows+'</tbody></table></div>'+
+ const hdr=socioView?(socioError?'<th>Configuración no disponible</th>':skills.map(k=>'<th title="'+h(k.habilidad)+'">'+h(k.habilidad)+'</th>').join('')+'<th>Valoración</th><th>Comportamiento</th>'):group===0?'<th>Recomendaciones</th>':cat.map(c=>'<th scope="col" class="v70skill" title="'+h(c.descripcion)+'">'+h(skillText(c.descripcion))+'</th>').join('')+'<th>Promedio automático</th>'+(term===3?'<th>Promedio anual</th>':'');
+ w.innerHTML='<div class="v70actions">'+(write?'<button class="primary" data-v="save" disabled>Guardar cambios</button>':'')+(group!==0?'<button data-v="excel">Descargar Excel + SIEE</button>':'')+(socioView&&data.curso.tutor&&teacher?'<button data-v="go-socio">Registrar Acompañamiento</button>':'')+'<button data-v="reload">Actualizar</button>'+(full()?'<button type="button" data-v="jump-docs">Informes de aprendizaje ↓</button>':'')+'<span data-v="progress"></span></div>'+
+  (group>0?'<p class="muted">Registra las valoraciones de cada destreza y guarda. El sistema calcula el promedio automáticamente; las destrezas sin nota no cuentan.</p>':socioView?'<p class="muted">Registro reutilizado del módulo institucional: S = Siempre, F = Frecuentemente, O = Ocasionalmente, N = Nunca. '+h(socioError||'Acompañamiento y comportamiento no participan en el promedio curricular.')+'</p>':'')+
+  '<div class="v70tools"><label>Buscar estudiante<input type="search" data-v="search" placeholder="Escribe nombres o apellidos" autocomplete="off"></label><span data-v="shown" aria-live="polite"></span><div class="v70scroll"><button type="button" data-v="left" aria-label="Ver columnas anteriores">← Anterior</button><button type="button" data-v="right" aria-label="Ver columnas siguientes">Siguiente →</button>'+(group>0?'<button type="button" data-v="end">Promedio →</button>':'')+'</div></div><div class="v70table" tabindex="0" aria-label="Registro de calificaciones, desplazable"><table><thead><tr><th>Estudiante</th>'+hdr+'</tr></thead><tbody>'+drows+'</tbody></table></div>'+
   (full()?'<section class="v70docs"><h3>Informes de aprendizaje</h3><label>Estudiante<select data-v="student"><option value="">Todo el grado</option>'+data.estudiantes.map(s=>'<option value="'+h(s.id)+'">'+h(s.nombre)+'</option>').join('')+'</select></label><div class="v70actions"><button data-v="reports">Imprimir / Guardar PDF</button></div>'+
   (isAdmin()?'<h3>Certificados de promoción</h3><p class="muted">Emisión administrativa al finalizar el año, con promoción confirmada, valoraciones completas y tres trimestres cerrados. Folio institucional; no es un certificado del SIEE.</p><label>Fecha de emisión<input type="date" data-v="date" min="2027-06-25" max="'+h(day())+'" value="'+h(day())+'"></label><div class="v70actions"><button data-v="cert">Aprobar emisión / Imprimir PDF</button><button data-v="history">Reimprimir certificados emitidos</button></div>':'')+'</section>':'');
  setupTableTools(w);
  if(e('jump-docs'))e('jump-docs').onclick=()=>w.querySelector('.v70docs')?.scrollIntoView({block:'start',behavior:'smooth'});
  w.querySelector('tbody').addEventListener('input',change);w.querySelector('tbody').addEventListener('change',change);
- w.querySelector('tbody').addEventListener('click',ev=>{const b=ev.target.closest('[data-apply]');if(!b||!writable()||busy)return;const row=b.closest('[data-student]'),f=b.dataset.apply,select=row.querySelector('[data-'+f+']'),r=suggestion(row.dataset.student,term,group,rowDraft(row),f==='annual');if(r.letter){select.value=r.letter;change({target:select})}});
- if(e('apply-all'))e('apply-all').onclick=()=>applyReferences();
  if(e('go-socio'))e('go-socio').onclick=goSocio;
  if(e('save'))e('save').onclick=save;if(e('excel'))e('excel').onclick=excel;
  e('reload').onclick=()=>{if(discard())load(group)};
@@ -194,9 +188,9 @@ function setupTableTools(w){
 }
 function change(ev){if(!valid()||!writable()||busy)return;const row=ev.target.closest('tr[data-student]');if(!row)return;
  const sid=row.dataset.student,previous=record(sid,term,group),n={student_id:sid,revision:previous?.revision??0,notas:{},resumen:'',anual:'',recomendacion:''};
- n.notas=rowDraft(row);if(group>0)updateReferences(row,n.notas);
- n.resumen=row.querySelector('[data-summary]')?.value||'';n.anual=row.querySelector('[data-annual]')?.value||'';n.recomendacion=row.querySelector('[data-note]')?.value||'';
- const oldNotes=previous?.notas||{};const identical=Object.keys(n.notas).length===Object.keys(oldNotes).length&&Object.keys(n.notas).every(k=>n.notas[k]===oldNotes[k])&&n.resumen===(previous?.resumen||'')&&n.anual===(previous?.anual||'')&&n.recomendacion===(previous?.recomendacion||'');
+ n.notas=rowDraft(row);if(group>0){updateReferences(row,n.notas);n.resumen=suggestion(sid,term,group,n.notas).letter||'';if(term===3)n.anual=suggestion(sid,term,group,n.notas,true).letter||'';}
+ n.recomendacion=row.querySelector('[data-note]')?.value||'';
+ const oldNotes=previous?.notas||{};const identical=Object.keys(n.notas).length===Object.keys(oldNotes).length&&Object.keys(n.notas).every(k=>n.notas[k]===oldNotes[k])&&n.recomendacion===(previous?.recomendacion||'');
  if(identical)dirty.delete(sid);else dirty.set(sid,n);progress();
 }
 function progress(){if(e('progress'))e('progress').textContent=dirty.size?dirty.size+' estudiante(s) con cambios sin guardar':'Sin cambios pendientes';if(e('save'))e('save').disabled=busy||!dirty.size}
@@ -240,14 +234,14 @@ function workbookData(wb,tr,g,logoId){
  const gs=groups(),periods=Array.from({length:tr},(_,i)=>i+1);let missing=0;
  // One institutional sheet for every block visible to the authorized teacher.
  for(const x of gs){
-  const gg=x.grupo,cat=groupRows(gg),suf=['Promedio de referencia','Referencia cualitativa','Valoración confirmada',...(tr===3?['Promedio anual de referencia','Referencia anual','Valoración anual confirmada']:[])];
+  const gg=x.grupo,cat=groupRows(gg),suf=['Promedio numérico','Valoración cualitativa automática',...(tr===3?['Promedio anual numérico','Valoración anual automática']:[])];
   const rows=data.estudiantes.map((s,i)=>{const r=record(s.id,tr,gg),sr=suggestion(s.id,tr,gg),ar=tr===3?suggestion(s.id,tr,gg,undefined,true):null;
-   const vals=cat.map(c=>r?.notas?.[String(c.indicador)]||null);return [...identity(s,i),...vals,sr.average,sr.letter,r?.resumen??null,...(ar?[ar.average,ar.letter,r?.anual??null]:[])]});
+   const vals=cat.map(c=>r?.notas?.[String(c.indicador)]||null);return [...identity(s,i),...vals,sr.average,sr.letter,...(ar?[ar.average,ar.letter]:[])]});
   institutionalSheet(wb,sheetLabel(x),groupLabel(x),[...idHeaders,...cat.map(c=>c.descripcion),...suf],rows,logoId,[],128);
  }
  const consolidH=[...idHeaders,...gs.flatMap(x=>periods.map(t=>groupLabel(x)+' T'+t)),...(tr===3?gs.map(x=>groupLabel(x)+' Anual'):[]),...(full()?periods.map(t=>'Acompañamiento Integral T'+t):[])];
- const consolidR=data.estudiantes.map((s,i)=>[...identity(s,i),...gs.flatMap(x=>periods.map(t=>record(s.id,t,x.grupo)?.resumen??null)),...(tr===3?gs.map(x=>record(s.id,3,x.grupo)?.anual??null):[]),...(full()?periods.map(t=>getSocio(s.id,t).qual):[])]);
- institutionalSheet(wb,'Consolidado','Valoraciones confirmadas por ámbito (no se emplean los promedios de referencia como calificación definitiva)',consolidH,consolidR,logoId,[],78);
+ const consolidR=data.estudiantes.map((s,i)=>[...identity(s,i),...gs.flatMap(x=>periods.map(t=>suggestion(s.id,t,x.grupo).letter)),...(tr===3?gs.map(x=>suggestion(s.id,3,x.grupo,undefined,true).letter):[]),...(full()?periods.map(t=>getSocio(s.id,t).qual):[])]);
+ institutionalSheet(wb,'Consolidado','Valoraciones automáticas por ámbito a partir de las destrezas registradas',consolidH,consolidR,logoId,[],78);
  if(full()){
   const h=[...idHeaders,...skills.map(k=>k.habilidad),'Valoración cualitativa'];
   const r=data.estudiantes.map((s,i)=>{const so=getSocio(s.id,tr);return [...identity(s,i),...so.values,so.qual]});
@@ -283,7 +277,7 @@ const logoUrl=new URL('./logo-uebra.png',location.href).href;
 const header=()=>'<header><img src="'+h(logoUrl)+'" alt="Escudo institucional"><div>'+school+'<br>UEBRA+ · GESTIÓN ACADÉMICA</div></header>';
 function printWindow(){const w=window.open('','_blank');if(!w)throw Error('Permite las ventanas emergentes para imprimir.');w.document.write('<p>Preparando documentos…</p>');w.document.close();return w}
 async function writePrint(w,html,t){w.document.open();w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>'+h(t)+'</title><style>'+css+'</style></head><body>'+html+'</body></html>');w.document.close();await Promise.all([...w.document.images].map(i=>i.decode?.().catch(()=>{})||Promise.resolve()));w.focus();w.print()}
-function reportHtml(s){let rows='';for(const x of groups()){rows+='<tr><td>'+(x.grupo<=3?h(x.ambito):h(x.area)+' · '+h(x.ambito))+'</td>'+[1,2,3].map(t=>'<td>'+h(t<=term?record(s.id,t,x.grupo)?.resumen:'')+'</td>').join('')+'<td>'+h(term===3?record(s.id,3,x.grupo)?.anual:'')+'</td></tr>'}
+function reportHtml(s){let rows='';for(const x of groups()){rows+='<tr><td>'+(x.grupo<=3?h(x.ambito):h(x.area)+' · '+h(x.ambito))+'</td>'+[1,2,3].map(t=>'<td>'+h(t<=term?suggestion(s.id,t,x.grupo).letter:'')+'</td>').join('')+'<td>'+h(term===3?suggestion(s.id,3,x.grupo,undefined,true).letter:'')+'</td></tr>'}
  const rec=record(s.id,term,0)?.recomendacion;
  const accomp='<h2>Cívica y Acompañamiento Integral en el Aula</h2><table><thead><tr><th>Valoración</th><th>I</th><th>II</th><th>III</th></tr></thead><tbody><tr><td>Acompañamiento Integral</td>'+[1,2,3].map(t=>'<td>'+h(t<=term?getSocio(s.id,t).qual:'')+'</td>').join('')+'</tr></tbody></table><h2>Evaluación comportamental</h2><table><tbody>'+[1,2,3].filter(t=>t<=term).map(t=>'<tr><th>T'+t+'</th><td class="behavior-print">'+h(getSocio(s.id,t).behavior)+'</td></tr>').join('')+'</tbody></table>';
  

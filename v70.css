@@ -50,3 +50,42 @@
 #v70Dialog optgroup{font-weight:700;color:#173a5f}
 @media(max-width:700px){#v70Dialog .v70tools label{max-width:none;flex-basis:100%}#v70Dialog .v70scroll{margin-left:0;width:100%}#v70Dialog .v70scroll button{flex:1}#v70Dialog .v70table th:first-child{min-width:115px;max-width:140px}#v70Dialog .v70table{max-height:60dvh}}
 #v70Dialog .v70table select:disabled,#v70Dialog .v70table textarea:disabled{opacity:1;color:#26394c;-webkit-text-fill-color:#26394c;background:#eef2f6;border-color:#c2ccd7;cursor:default}
+
+/* V70.4 — Inicio de sesión adaptable. Sin cambios en la autenticación. */
+#login.wrap{display:grid;place-items:center;width:100%;max-width:none;min-height:100vh;min-height:100dvh;margin:0;padding:clamp(12px,3vw,44px);background:radial-gradient(ellipse at 15% 12%,#d9e6f2 0%,transparent 55%),linear-gradient(140deg,#f4f7fa,#edf3f8)}
+#login>.v704-login{display:grid;grid-template-columns:1.04fr 1fr;align-items:stretch;max-width:1120px;width:100%;margin:0;padding:0;border:1px solid #d7e1eb;border-radius:24px;overflow:hidden;box-shadow:0 22px 70px #173f6b22;min-width:0}
+#login .v704-login .brand-login{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:12px;min-width:0;padding:clamp(32px,4vw,64px) clamp(24px,4vw,52px);margin:0;background:linear-gradient(145deg,#112942,#214668);color:#fff;border-right:1px solid #c5a25b}
+#login .v704-login .brand-login img{width:152px!important;height:152px!important;max-width:100%;max-height:none!important;object-fit:contain;padding:11px;background:#fff;border-radius:22px;margin:0 0 8px;box-shadow:0 10px 28px #081b3050}
+#login .v704-login .brand-name{color:#fff;font-size:clamp(43px,5vw,64px);letter-spacing:-2.25px;font-weight:900;line-height:1;margin:0}
+#login .v704-login .brand-plus{color:#efd18e!important}
+#login .v704-login .brand-tagline{font-size:clamp(16px,1.45vw,21px);font-weight:700;color:#fff;line-height:1.35;margin:0}
+#login .v704-login .brand-school{font-size:15px;color:#dee9f4;line-height:1.5;margin:0}
+#login .v704-year{font-size:14px;color:#efd18e;font-weight:600;margin:16px 0 0;padding:12px 18px 0;border-top:1px solid #efd18e66;letter-spacing:.2px}
+#login .v704-login .ms-greeting{color:#efd18e!important;font-size:13px;margin:0}
+#login .v704-login .ms-toggle{display:none!important}
+#login .v704-fields{background:#fff;padding:clamp(30px,5vw,68px) clamp(28px,4vw,58px);align-self:center;display:flex;flex-direction:column;gap:16px;min-width:0;color:#142d43}
+#login .v704-fields h1{font-size:clamp(26px,2.3vw,37px);letter-spacing:-.65px;line-height:1.18;color:#173f6b;margin:0 0 7px;font-weight:800;text-align:left}
+#login .v704-fields .field{display:grid;gap:8px;font-size:16px;font-weight:650;color:#263b50;margin:0;min-width:0}
+#login .v704-fields .field input{min-height:54px;margin:0;width:100%;font-size:17px;padding:12px 14px;border:1px solid #b8c8d7;border-radius:11px;background:#f8fafc;color:#142d43;box-shadow:none}
+#login .v704-fields .field input:focus{border-color:#4b78a5;outline:2px solid #d5e6f5;outline-offset:1px}
+#login .v704-fields #signin{min-height:56px;font-size:17px;font-weight:700;background:#173f6b;color:#fff;margin:4px 0 0;border-radius:11px;border:0;box-shadow:0 4px 10px #173f6b1f}
+#login .v704-fields #signin:hover{background:#214d7c}
+#login .v704-fields #loginmsg{font-size:14px;line-height:1.45;overflow-wrap:anywhere;margin:0;color:#354d65}
+#login .v704-fields #loginmsg:empty{display:none}
+#login .v704-fields #loginmsg+button{align-self:flex-start;min-height:40px;border:1px solid #c2d0de;background:#fff;color:#173f6b;font-size:14px;border-radius:10px;padding:8px 12px;margin:0!important}
+#login.v69-restoring .v704-fields .field,#login.v69-restoring .v704-fields h1,#login.v69-restoring #signin,#login.v69-restoring #loginmsg+button{display:none!important}
+#login.v69-restoring .v704-fields #loginmsg{display:block;text-align:left;font-size:17px;min-height:44px;padding:13px 14px;border-radius:10px;background:#eef4f9;color:#173f6b}
+#login .v704-login button:focus-visible{outline:3px solid #bd9b4e;outline-offset:3px}
+#login #passwordChange{max-width:480px;width:100%;margin:0}
+@media(max-width:800px){#login.wrap{padding:20px 12px}#login>.v704-login{grid-template-columns:1fr;max-width:500px;border-radius:20px}#login .v704-login .brand-login{border-right:0;border-bottom:1px solid #c5a25b;gap:7px;padding:24px 18px 20px}#login .v704-login .brand-login img{width:88px!important;height:88px!important;padding:6px;border-radius:15px;margin:0 0 4px}#login .v704-login .brand-name{font-size:42px}#login .v704-login .brand-tagline{font-size:16px}#login .v704-login .brand-school{font-size:13px}#login .v704-year{font-size:12px;margin:4px 0 0;padding:8px 12px 0}#login .v704-fields{padding:24px 22px 28px;gap:12px}#login .v704-fields h1{font-size:26px;margin:0 0 5px}#login .v704-fields .field input,#login .v704-fields #signin{min-height:50px;font-size:16px}}
+@media(max-width:360px){#login.wrap{padding:8px}#login .v704-fields{padding:20px 16px}#login .v704-login .brand-login{padding:18px 12px}}
+
+/* V70.5: destrezas legibles y promedio sin campos de edición. */
+#v70Dialog .v70table thead th.v70skill{min-width:235px;max-width:270px;width:250px;white-space:normal;overflow-wrap:anywhere;text-align:left;vertical-align:top;line-height:1.4;font-weight:650;padding:10px 11px}
+#v70Dialog .v70table td.v70skill-cell{text-align:center}
+#v70Dialog .v70table td.v70skill-cell select{width:100%;max-width:112px;min-width:76px;margin:0 auto}
+#v70Dialog .v70summary [data-ref]{display:grid;gap:3px;min-height:0}
+#v70Dialog .v70summary [data-ref] strong{font-size:1.2rem;color:#173a5f}
+#v70Dialog .v70summary [data-ref] small{font-size:.74rem;color:#40566b}
+#v70Dialog td.v70summary{min-width:140px;max-width:160px}
+@media(max-width:700px){#v70Dialog .v70table thead th.v70skill{min-width:180px;max-width:205px;width:195px;padding:8px;font-size:.8rem}}
