@@ -279,9 +279,10 @@ function institutionalSheet(wb,name,subtitle,headers,rows,logoImage,wideColumns=
  return ws
 }
 function cleanSiee(wb,name,headers,rows){
- const ws=wb.addWorksheet(name);ws.addRow(headers);const width=36;const lines=Math.max(1,...headers.map(v=>Math.ceil(String(v??'').length/30)));ws.getRow(1).height=Math.max(28,Math.min(250,lines*15+12));ws.getRow(1).alignment={wrapText:true,vertical:'middle',horizontal:'center'};
+ const ws=wb.addWorksheet(name);headers=['APELLIDOS Y NOMBRES','CÉDULA',...headers];ws.addRow(headers);const width=36;const lines=Math.max(1,...headers.map(v=>Math.ceil(String(v??'').length/30)));ws.getRow(1).height=Math.max(28,Math.min(250,lines*15+12));ws.getRow(1).alignment={wrapText:true,vertical:'middle',horizontal:'center'};
  headers.forEach((_,i)=>{ws.getColumn(i+1).width=width;const cell=ws.getCell(1,i+1);cell.font={name:'Century Gothic',size:10,bold:true,color:{argb:'FF000000'}};cell.alignment={wrapText:true,vertical:'middle',horizontal:'center'}});
- rows.forEach(vals=>{const r=ws.addRow(vals);r.height=17;for(let c=1;c<=headers.length;c++){r.getCell(c).font={name:'Century Gothic',size:10};r.getCell(c).numFmt='@'}});
+ ws.getColumn(1).width=48;ws.getColumn(2).width=18;ws.getColumn(2).numFmt='@';
+ rows.forEach((vals,i)=>{const student=data.estudiantes[i];const r=ws.addRow([student.nombre,String(student.cedula??''),...vals]);r.height=17;for(let c=1;c<=headers.length;c++){r.getCell(c).font={name:'Century Gothic',size:10};r.getCell(c).numFmt='@'}});
  return ws
 }
 const idHeaders=['N.º','Cédula','Estudiante'];
@@ -340,7 +341,7 @@ function verifiedSieeBlocks(){
  })
 }
 // Un único libro para todos los ámbitos autorizados, una pestaña por ámbito.
-// Encabezado A1: destrezas/habilidades. Fila 2 en adelante: valoraciones, sin identidad.
+// A: apellidos y nombres; B: cédula; C en adelante: destrezas/habilidades.
 function sieeWorkbookData(wb,tr){
  const blocks=verifiedSieeBlocks();
  if(full()&&(socioError||skills.length!==9))throw Error('Acompañamiento Integral no disponible para este curso');
