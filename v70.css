@@ -31,3 +31,22 @@
 #v70Dialog td.v70behavior{min-width:220px;max-width:260px;white-space:normal;text-align:left}
 
 .v70cards{margin:14px 0 22px}.v70cards>h3{margin:4px 0 12px;color:#173a5f}.v70coursecard{border-left:4px solid #b58b32}.v70coursecard p{font-size:.85rem;line-height:1.35;color:#324b63}.v70coursecard button{min-height:42px}.v70coursecard h3{margin-bottom:4px}
+
+/* V70.3: compact grade workspace, keyboard-accessible search and horizontal navigation. */
+#v70Dialog .v70tools{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:12px 0 8px}
+#v70Dialog .v70tools label{flex:1 1 210px;max-width:340px;font-size:.84rem}
+#v70Dialog .v70tools [data-v=shown]{align-self:center;color:#324b63;font-size:.79rem;white-space:nowrap}
+#v70Dialog .v70scroll{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+#v70Dialog .v70scroll button{min-height:38px;padding:6px 9px;font-size:.82rem}
+#v70Dialog .v70table{max-height:58dvh}
+#v70Dialog .v70table th,#v70Dialog .v70table td{padding:6px;line-height:1.25;height:auto}
+#v70Dialog .v70table tbody tr{height:auto;min-height:0}
+#v70Dialog .v70table tbody tr[hidden]{display:none!important}
+#v70Dialog .v70table th:first-child{min-width:190px;max-width:230px}
+#v70Dialog .v70table tbody th{font-size:.82rem}
+#v70Dialog .v70table tbody td select{min-height:34px;padding:5px 6px;margin:0}
+#v70Dialog .v70table tbody tr:nth-child(even) th,#v70Dialog .v70table tbody tr:nth-child(even) td:not(.v70summary){background:#f7fafc}
+#v70Dialog .v70docs{scroll-margin-top:110px}
+#v70Dialog optgroup{font-weight:700;color:#173a5f}
+@media(max-width:700px){#v70Dialog .v70tools label{max-width:none;flex-basis:100%}#v70Dialog .v70scroll{margin-left:0;width:100%}#v70Dialog .v70scroll button{flex:1}#v70Dialog .v70table th:first-child{min-width:115px;max-width:140px}#v70Dialog .v70table{max-height:60dvh}}
+#v70Dialog .v70table select:disabled,#v70Dialog .v70table textarea:disabled{opacity:1;color:#26394c;-webkit-text-fill-color:#26394c;background:#eef2f6;border-color:#c2ccd7;cursor:default}
