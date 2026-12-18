@@ -1,7 +1,7 @@
-/* UEBRA+ V70.1 — módulo aislado. Sin escrituras en las tablas de calificaciones existentes. */
+/* UEBRA+ V70.2 — módulo aislado. Sin escrituras en las tablas de calificaciones existentes. */
 (()=>{
 'use strict';
-const app=document.querySelector('#app'),tabs=app.querySelector('.tabs'),quick=app.querySelector('.r7Quick');
+const app=document.querySelector('#app'),gradeSection=document.querySelector('#calificaciones');
 const grades=V70Calc.letters;
 const title='Inicial y Preparatoria';
 const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -11,12 +11,12 @@ const next={1:'Grupo de 4 años',2:'Primero EGB · Preparatoria',3:'Segundo EGB'
 const school='UNIDAD EDUCATIVA BENJAMÍN RAMÍREZ ARTEAGA';
 const day=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Guayaquil',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
 const rpc=async(n,p={})=>{if(!navigator.onLine||!profile?.activo)throw Error('Se requiere una sesión activa y conexión a internet.');const owner=profile.id;const r=await sb.rpc(n,p);if(profile?.id!==owner)throw Error('La sesión cambió');if(r.error)throw Error(r.error.message);return r.data};
-const d=document.createElement('dialog');d.id='v70Dialog';
-d.innerHTML='<div class="v70head"><div><small>UEBRA+ · V70.1</small><h2>Inicial y Preparatoria</h2></div><button type="button" data-v="close" aria-label="Cerrar módulo">Cerrar ×</button></div><div class="v70body"><p data-v="status" role="status" aria-live="polite"></p><div data-v="content"></div></div>';
-document.body.append(d);
+const d=document.createElement('section');d.id='v70Dialog';d.setAttribute('aria-label','Inicial y Preparatoria');
+d.innerHTML='<div class="v70head"><div><small>UEBRA+ · V70.2</small><h2>Inicial y Preparatoria</h2></div><button type="button" data-v="close" aria-label="Volver a Calificaciones">← Calificaciones</button></div><div class="v70body"><p data-v="status" role="status" aria-live="polite"></p><div data-v="content"></div></div>';
+
 const e=k=>d.querySelector('[data-v="'+k+'"]'), status=t=>{e('status').textContent=t};
 let owner=null,data=null,courses=[],dirty=new Map(),busy=false,group=1,term=1,course='',epoch=0,skills=[],socioError='';
-const valid=()=>d.open&&owner===profile?.id&&profile?.activo===true;
+const valid=()=>d.isConnected&&!gradeSection.classList.contains('hide')&&!app.classList.contains('hide')&&owner===profile?.id&&profile?.activo===true;
 const record=(id,t,g)=>data.registros.find(r=>r.student_id===id&&Number(r.trimestre)===t&&Number(r.grupo)===g);
 const groupRows=g=>data.catalogo.filter(x=>Number(x.grupo)===g);
 const groups=()=>[...new Map(data.catalogo.map(x=>[Number(x.grupo),x])).values()];
@@ -57,29 +57,94 @@ function applyReferences(onlyPending=true){if(!valid()||!writable()||group<=0||b
  for(const row of e('workspace').querySelectorAll('tr[data-student]'))for(const f of ['summary','annual']){const select=row.querySelector('[data-'+f+']');if(!select||onlyPending&&select.value)continue;const r=suggestion(row.dataset.student,term,group,rowDraft(row),f==='annual');if(r.letter){select.value=r.letter;change({target:select})}}
  status('Referencias aplicadas a las valoraciones pendientes; verifica y guarda los cambios.')
 }
-function goSocio(){if(busy||!valid()||!full())return;if(dirty.size&&!confirm('Hay cambios sin guardar. ¿Salir sin guardarlos?'))return;dirty.clear();safeClose();app.querySelector('[data-tab="calificaciones"]')?.click();toast('En Calificaciones, elige Acompañamiento Integral del grado y jornada correspondiente.')}
+async function goSocio(){if(busy||!valid()||!full())return;if(dirty.size&&!confirm('Hay cambios sin guardar. ¿Salir sin guardarlos?'))return;const cid=course,session=owner;resetWorkspace();await showGrades();if(profile?.id!==session||gradeSection.classList.contains('hide')||gradeAssignment!==null)return;const target=[...document.querySelectorAll('#gradesBody .grade-card[data-course-id]')].find(card=>card.dataset.courseId===cid&&card.dataset.subjectKey==='TUTORIA')?.querySelector('[data-grade-open]');if(target)target.click();else toast('No se encontró la asignación de Acompañamiento Integral para este curso. Consulta con Administración.')}
 
-function safeClose(){if(busy)return;if(dirty.size&&!confirm('Hay cambios sin guardar. ¿Salir sin guardarlos?'))return;epoch++;dirty.clear();data=null;skills=[];socioError='';courses=[];owner=null;e('content').replaceChildren();d.close()}
-e('close').onclick=safeClose;d.addEventListener('cancel',ev=>{ev.preventDefault();safeClose()});
-function sync(){const on=profile?.activo&&(profile.rol==='ADMIN'||!!teacher)&&!app.classList.contains('hide');for(const b of [nav,shortcut]){b.hidden=!on;b.classList.toggle('hide',!on);b.disabled=!navigator.onLine}if(d.open&&(!on||owner!==profile?.id)){epoch++;d.close();dirty.clear();data=null;busy=false;skills=[];socioError='';e('content').replaceChildren()}}
-const nav=document.createElement('button');nav.className='tab hide';nav.type='button';nav.textContent='🎓 Inicial / Preparatoria';nav.onclick=open;
-const shortcut=document.createElement('button');shortcut.type='button';shortcut.textContent='🎓 Inicial y Preparatoria';shortcut.onclick=open;
-tabs.append(nav);quick?.append(shortcut);sync();new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['class']});
-window.addEventListener('online',sync);window.addEventListener('offline',sync);
-app.querySelector('.v60-release').textContent='V70.1 · ACADÉMICA';
-async function open(){if(!profile?.activo||!navigator.onLine)return;owner=profile.id;data=null;skills=[];socioError='';busy=false;dirty.clear();d.showModal();const token=++epoch;status('Consultando cursos autorizados…');e('content').replaceChildren();try{courses=await rpc('v70_courses');if(!valid()||token!==epoch)return;if(!Array.isArray(courses)||!courses.length){status('No hay cursos de Inicial o Preparatoria autorizados para esta cuenta.');return}
-  e('content').innerHTML='<div class="v70filters"><label>Grado y jornada<select data-v="course"><option value="">Seleccionar curso</option>'+courses.map(c=>'<option value="'+h(c.id)+'">'+h(levels[c.nivel])+' · '+h(c.jornada)+'</option>').join('')+'</select></label><label>Trimestre<select data-v="term"><option value="1">Primero</option><option value="2">Segundo</option><option value="3">Tercero</option></select></label><label>Bloque o ámbito<select data-v="group" disabled><option>Seleccione curso</option></select></label></div><div data-v="workspace"></div>';
+function resetWorkspace(){epoch++;dirty.clear();data=null;skills=[];socioError='';courses=[];owner=null;busy=false;e('content').replaceChildren();d.remove()}
+function safeClose(){if(busy)return;if(dirty.size&&!confirm('Hay cambios sin guardar. ¿Salir sin guardarlos?'))return;resetWorkspace();showGrades()}
+e('close').onclick=safeClose;
+function sync(){if(d.isConnected&&(!profile?.activo||app.classList.contains('hide')||owner!==profile?.id||gradeSection.classList.contains('hide')))resetWorkspace()}
+new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['class']});
+new MutationObserver(sync).observe(gradeSection,{attributes:true,attributeFilter:['class']});
+document.addEventListener('click',evt=>{
+ const target=evt.target.closest('#app .tabs .tab,#app .r7Quick button');
+ if(!target||!d.isConnected)return;
+ if(busy||(dirty.size&&!confirm('Hay cambios sin guardar. ¿Salir sin guardarlos?'))){evt.preventDefault();evt.stopImmediatePropagation();return}
+ resetWorkspace();
+},true);
+app.querySelector('.v60-release').textContent='V70.2 · ACADÉMICA';
+const legacyGrades=showGrades;
+let gradeRequest=0;
+const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
+const earlyName=s=>['INICIAL I','INICIAL II','PRIMERO EGB','PREPARATORIA'].includes(norm(s));
+const cardTitle=c=>c.nivel===1?'Inicial I · Grupo de 3 años':c.nivel===2?'Inicial II · Grupo de 4 años':'Primero EGB · Preparatoria';
+const areas=c=>[...(c.escritura?.some(g=>g>=1&&g<=3)?['Currículo Integrador']:[]),...(c.escritura?.some(g=>g>=4&&g<=6)?['Educación Cultural y Artística']:[]),...(c.escritura?.some(g=>g>=7&&g<=9)?['Educación Física']:[])];
+async function hasEarlySchedule(){
+ if(!teacher?.id)return false;
+ const r=await sb.from('schedules').select('courses(nombre)').eq('teacher_id',teacher.id).eq('activo',true);
+ if(r.error)return false;
+ return (r.data||[]).some(s=>earlyName(s.courses?.nombre))
+}
+function addQualCards(host,authorized){
+ const cardSection=document.createElement('section');cardSection.id='v70Cards';cardSection.className='v70cards';
+ const heading=document.createElement('h3');heading.textContent='Calificaciones cualitativas';cardSection.append(heading);
+ const grid=document.createElement('div');grid.className='grade-grid';cardSection.append(grid);
+ for(const c of authorized){
+  const card=document.createElement('div');card.className='grade-card v70coursecard';
+  const area=areas(c),writable=area.length>0;
+  card.innerHTML='<h3>'+h(cardTitle(c))+'</h3><div class="muted">'+h(c.jornada)+'</div><p>'+h(area.join(' · ')||'Consulta de valoraciones')+'</p><button class="primary" type="button" data-v70-course="'+h(c.id)+'">'+(writable?'Ingresar calificaciones':'Consultar calificaciones')+'</button>'+
+   (c.lectura?.includes(0)?'<button type="button" data-v70-socio="'+h(c.id)+'">Acompañamiento integral</button><button type="button" data-v70-reports="'+h(c.id)+'">Consolidado e informes</button>':'');
+  card.querySelector('[data-v70-course]').onclick=()=>open(c.id);
+  const soc=card.querySelector('[data-v70-socio]');if(soc)soc.onclick=()=>open(c.id,-1);
+  const docs=card.querySelector('[data-v70-reports]');if(docs)docs.onclick=()=>open(c.id,undefined,true);
+  grid.append(card)
+ }
+ // Remove only the legacy empty-state card when actual authorized qualitative cards exist.
+ for(const empty of host.querySelectorAll(':scope > .card'))if(empty.textContent.trim()==='No tienes asignaturas evaluables asignadas en el horario.'||empty.textContent.includes('Tu usuario no está vinculado a un docente. El módulo muestra las asignaturas asignadas al docente en el horario.'))empty.remove()
+ // Hide duplicate numerical entries only for the same authorized course and curricular area. Keep existing complementary subjects.
+ for(const card of host.querySelectorAll('.grade-card[data-course-id]')){const c=authorized.find(x=>x.id===card.dataset.courseId);if(!c)continue;const k=card.dataset.subjectKey||'';const a=areas(c);if((a.includes('Currículo Integrador')&&(/^(CURRICULO INTEGRADOR|AMBITOS DE APRENDIZAJE)/.test(k)))||(a.includes('Educación Cultural y Artística')&&['ECA','EDUCACION CULTURAL Y ARTISTICA','EDUCACION CULTURAL ARTISTICA'].includes(k))||(a.includes('Educación Física')&&k==='EDUCACION FISICA'))card.remove()}
+ const legacyGrid=host.querySelector(':scope > .grade-grid');if(legacyGrid)host.insertBefore(cardSection,legacyGrid);else host.append(cardSection);
+}
+showGrades=async function(){
+ const request=++gradeRequest,session=profile?.id,host=document.querySelector('#gradesBody');
+ if(d.isConnected)resetWorkspace();
+ await legacyGrades();
+ if(!host||!session||session!==profile?.id||gradeSection.classList.contains('hide')||gradeAssignment!==null||request!==gradeRequest)return;
+ const marker=host.firstElementChild;
+ try{
+  const list=await rpc('v70_courses');
+  if(request!==gradeRequest||profile?.id!==session||gradeSection.classList.contains('hide')||gradeAssignment!==null||host.firstElementChild!==marker)return;
+  if(!Array.isArray(list))throw Error('Respuesta de cursos cualitativos inválida');
+  if(list.length){addQualCards(host,list);return}
+  if(await hasEarlySchedule()&&request===gradeRequest&&profile?.id===session&&host.firstElementChild===marker&&!gradeSection.classList.contains('hide')){
+    const hint=document.createElement('div');hint.className='card notice';hint.textContent='Tu horario incluye Inicial o Preparatoria, pero la asignación aún no está reconocida para el módulo cualitativo. Solicita a Administración revisar la asignatura o tutoría. No se habilitarán otros cursos.';
+    host.prepend(hint)
+  }
+ }catch(err){
+  if(request!==gradeRequest||profile?.id!==session||host.firstElementChild!==marker||gradeSection.classList.contains('hide'))return;
+  if(profile?.rol==='ADMIN'||await hasEarlySchedule()){if(request!==gradeRequest||profile?.id!==session||host.firstElementChild!==marker||gradeSection.classList.contains('hide'))return;const hint=document.createElement('div');hint.className='card notice';hint.textContent='No se pudo consultar Inicial o Preparatoria: '+err.message;host.prepend(hint)}
+ }
+};
+async function open(preferredCourse,preferredGroup,focusDocs=false){
+ if(!profile?.activo||!navigator.onLine||gradeSection.classList.contains('hide'))return;
+ const host=document.querySelector('#gradesBody');if(!host)return;
+ owner=profile.id;data=null;skills=[];socioError='';busy=false;dirty.clear();host.replaceChildren(d);const token=++epoch;
+ status('Consultando cursos autorizados…');e('content').replaceChildren();
+ try{
+  courses=await rpc('v70_courses');if(!valid()||token!==epoch)return;
+  if(!Array.isArray(courses)||!courses.length){status('No hay cursos de Inicial o Preparatoria autorizados para esta cuenta.');return}
+  e('content').innerHTML='<div class="v70filters"><label>Grado y jornada<select data-v="course"><option value="">Seleccionar curso</option>'+courses.map(c=>'<option value="'+h(c.id)+'">'+h(cardTitle(c))+' · '+h(c.jornada)+'</option>').join('')+'</select></label><label>Trimestre<select data-v="term"><option value="1">Primero</option><option value="2">Segundo</option><option value="3">Tercero</option></select></label><label>Bloque o ámbito<select data-v="group" disabled><option>Seleccione curso</option></select></label></div><div data-v="workspace"></div>';
   term=1;group=1;course='';status('Selecciona el curso.');
   e('course').onchange=()=>{const v=e('course').value;if(!discard()){e('course').value=course;return}course=v;load()};
   e('term').onchange=()=>{const v=Number(e('term').value);if(!discard()){e('term').value=term;return}term=v;if(data)render()};
   e('group').onchange=()=>{const v=Number(e('group').value);if(!discard()){e('group').value=group;return}group=v;render()};
-  if(courses.length===1){course=courses[0].id;e('course').value=course;await load()}
+  if(courses.some(c=>c.id===preferredCourse))course=preferredCourse;else if(courses.length===1)course=courses[0].id;
+  if(course){e('course').value=course;await load(preferredGroup);if(valid()&&focusDocs)d.querySelector('.v70docs')?.scrollIntoView({block:'start'})}
  }catch(err){if(valid())status('No se pudo abrir el módulo: '+err.message+' · Verifica la instalación del SQL V70.')}
 }
 function discard(){if(busy)return false;if(dirty.size&&!confirm('Hay cambios sin guardar. ¿Descartarlos?'))return false;dirty.clear();return true}
-async function load(){const token=++epoch;data=null;dirty.clear();e('workspace').replaceChildren();e('group').disabled=true;if(!course){status('Selecciona el curso.');return}
+async function load(preferredGroup){const token=++epoch;data=null;dirty.clear();e('workspace').replaceChildren();e('group').disabled=true;if(!course){status('Selecciona el curso.');return}
  const cid=course;status('Cargando nómina y calificaciones…');try{const res=await readCourse(cid);if(!valid()||token!==epoch||cid!==course)return;
- setData(res);const gs=groups();e('group').innerHTML=gs.map(x=>'<option value="'+x.grupo+'">'+h(x.area)+' · '+h(x.ambito)+'</option>').join('')+(full()?'<option value="-1">Cívica y Acompañamiento Integral</option><option value="0">Recomendaciones del tutor</option>':'');group=gs[0]?.grupo??0;e('group').value=group;e('group').disabled=false;render();
+ setData(res);const gs=groups();e('group').innerHTML=gs.map(x=>'<option value="'+x.grupo+'">'+h(x.area)+' · '+h(x.ambito)+'</option>').join('')+(full()?'<option value="-1">Cívica y Acompañamiento Integral</option><option value="0">Recomendaciones del tutor</option>':'');const permitted=Array.from(e('group').options).map(o=>Number(o.value));group=permitted.includes(preferredGroup)?preferredGroup:(gs.find(x=>data.curso.escritura.includes(x.grupo))?.grupo??gs[0]?.grupo??0);e('group').value=group;e('group').disabled=false;render();
  }catch(err){if(valid()&&token===epoch)status('No se pudieron cargar los datos: '+err.message)}
 }
 function render(){if(!valid()||!data)return;dirty.clear();const w=e('workspace'),cat=groupRows(group),write=writable(),readOnly=!write;const socioView=group===-1;
