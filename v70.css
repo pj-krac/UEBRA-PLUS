@@ -89,3 +89,27 @@
 #v70Dialog .v70summary [data-ref] small{font-size:.74rem;color:#40566b}
 #v70Dialog td.v70summary{min-width:140px;max-width:160px}
 @media(max-width:700px){#v70Dialog .v70table thead th.v70skill{min-width:180px;max-width:205px;width:195px;padding:8px;font-size:.8rem}}
+
+/* V70.6 · Panel de controles persistente, código + destreza y Acompañamiento. */
+#v70Dialog{overflow:visible}
+#v70Dialog .v70head{border-radius:17px 17px 0 0}
+#v70Dialog .v70fixed{background:#fff;position:relative;min-width:0;padding-bottom:6px}
+#v70Dialog .v70fixed .v70filters{margin-bottom:8px}
+#v70Dialog .v70fixed [role=status]{margin-bottom:10px;padding:9px 12px}
+#v70Dialog .v70fixed .v70actions{margin:8px 0}
+#v70Dialog .v70fixed .v70tools{margin:8px 0 4px}
+#v70Dialog .v70fixed .muted{margin:7px 0}
+#v70Dialog .v70table thead th.v70skill{min-width:255px;width:270px;max-width:300px}
+#v70Dialog .v70socio-cell{text-align:center;min-width:105px}
+#v70Dialog .v70socio-cell select{max-width:100px;min-width:72px}
+#v70Dialog [data-socio-qual]{min-width:115px;text-align:center;font-weight:700;color:#173a5f;background:#f1f6fb}
+@media(min-width:900px) and (min-height:680px){
+ #v70Dialog .v70fixed{position:sticky;top:var(--v706-top,0px);z-index:8;box-shadow:0 5px 10px -8px #173a5f66;padding-top:8px}
+ #v70Dialog .v70table{max-height:clamp(230px,calc(100dvh - var(--v706-top,0px) - var(--v706-panel,270px) - 24px),62dvh)}
+ #v70Dialog .v70docs{scroll-margin-top:calc(var(--v706-top,0px) + var(--v706-panel,270px) + 12px)}
+}
+@media(max-width:899px),(max-height:679px){
+ #v70Dialog .v70fixed{padding-bottom:4px}
+ #v70Dialog .v70table{max-height:60dvh}
+ #v70Dialog .v70table thead th.v70skill{min-width:190px;width:205px;max-width:235px}
+}
