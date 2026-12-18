@@ -1,4 +1,4 @@
-/* UEBRA+ V70.6 — módulo aislado. Acompañamiento por RPC aislada; cálculo institucional conservado. */
+/* UEBRA+ V70.7 — exportaciones institucional y SIEE independientes; escudo proporcional. */
 (()=>{
 'use strict';
 const app=document.querySelector('#app'),gradeSection=document.querySelector('#calificaciones');
@@ -12,7 +12,7 @@ const school='UNIDAD EDUCATIVA BENJAMÍN RAMÍREZ ARTEAGA';
 const day=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Guayaquil',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
 const rpc=async(n,p={})=>{if(!navigator.onLine||!profile?.activo)throw Error('Se requiere una sesión activa y conexión a internet.');const owner=profile.id;const r=await sb.rpc(n,p);if(profile?.id!==owner)throw Error('La sesión cambió');if(r.error)throw Error(r.error.message);return r.data};
 const d=document.createElement('section');d.id='v70Dialog';d.setAttribute('aria-label','Inicial y Preparatoria');
-d.innerHTML='<div class="v70head"><div><small>UEBRA+ · V70.6</small><h2>Inicial y Preparatoria</h2></div><button type="button" data-v="close" aria-label="Volver a Calificaciones">← Calificaciones</button></div><div class="v70body"><div class="v70fixed"><p data-v="status" role="status" aria-live="polite"></p><div data-v="filters"></div><div data-v="toolbar"></div></div><div data-v="content"></div></div>';
+d.innerHTML='<div class="v70head"><div><small>UEBRA+ · V70.7</small><h2>Inicial y Preparatoria</h2></div><button type="button" data-v="close" aria-label="Volver a Calificaciones">← Calificaciones</button></div><div class="v70body"><div class="v70fixed"><p data-v="status" role="status" aria-live="polite"></p><div data-v="filters"></div><div data-v="toolbar"></div></div><div data-v="content"></div></div>';
 
 const e=k=>d.querySelector('[data-v="'+k+'"]'), status=t=>{e('status').textContent=t};
 const fixed=d.querySelector('.v70fixed');
@@ -93,7 +93,7 @@ document.addEventListener('click',evt=>{
  if(busy||(dirty.size&&!confirm('Hay cambios sin guardar. ¿Salir sin guardarlos?'))){evt.preventDefault();evt.stopImmediatePropagation();return}
  resetWorkspace();
 },true);
-app.querySelector('.v60-release').textContent='V70.6 · ACADÉMICA';
+app.querySelector('.v60-release').textContent='V70.7 · ACADÉMICA';
 const legacyGrades=showGrades;
 let gradeRequest=0;
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
@@ -186,7 +186,7 @@ function render(){if(!valid()||!data)return;dirty.clear();const w=e('workspace')
   return '<tr data-student="'+h(s.id)+'"><th scope="row">'+(i+1)+'. '+h(s.nombre)+'</th>'+cells+'</tr>'
  }).join('');
  const hdr=socioView?(socioError?'<th>Configuración no disponible</th>':skills.map(k=>'<th title="'+h(k.habilidad)+'">'+h(k.habilidad)+'</th>').join('')+'<th>Valoración</th><th>Comportamiento</th>'):group===0?'<th>Recomendaciones</th>':cat.map(c=>'<th scope="col" class="v70skill" title="'+h(c.descripcion)+'">'+h(skillText(c.descripcion))+'</th>').join('')+'<th>Promedio automático</th>'+(term===3?'<th>Promedio anual</th>':'');
- e('toolbar').innerHTML='<div class="v70actions">'+(write?'<button class="primary" data-v="save" disabled>Guardar cambios</button>':'')+(group!==0?'<button data-v="excel">Descargar Excel + SIEE</button>':'')+(socioView&&!write&&!locked()&&data.curso.tutor&&teacher?'<button data-v="go-socio">Registrar Acompañamiento</button>':'')+'<button data-v="reload">Actualizar</button>'+(full()?'<button type="button" data-v="jump-docs">Informes de aprendizaje ↓</button>':'')+'<span data-v="progress"></span></div>'+
+ e('toolbar').innerHTML='<div class="v70actions">'+(write?'<button class="primary" data-v="save" disabled>Guardar cambios</button>':'')+(group!==0?'<button data-v="excel">Descargar Excel institucional</button><button data-v="siee">Descargar SIEE</button>':'')+(socioView&&!write&&!locked()&&data.curso.tutor&&teacher?'<button data-v="go-socio">Registrar Acompañamiento</button>':'')+'<button data-v="reload">Actualizar</button>'+(full()?'<button type="button" data-v="jump-docs">Informes de aprendizaje ↓</button>':'')+'<span data-v="progress"></span></div>'+
   (group>0?'<p class="muted">Registra las valoraciones de cada destreza y guarda. El sistema calcula el promedio automáticamente; las destrezas sin nota no cuentan.</p>':socioView?'<p class="muted">S = Siempre · F = Frecuentemente · O = Ocasionalmente · N = Nunca. '+h(socioError||'La valoración y el comportamiento se calculan automáticamente; no participan en el promedio curricular.')+'</p>':'')+
   '<div class="v70tools"><label>Buscar estudiante<input type="search" data-v="search" placeholder="Escribe nombres o apellidos" autocomplete="off"></label><span data-v="shown" aria-live="polite"></span><div class="v70scroll"><button type="button" data-v="left" aria-label="Ver columnas anteriores">← Anterior</button><button type="button" data-v="right" aria-label="Ver columnas siguientes">Siguiente →</button>'+(group>0?'<button type="button" data-v="end">Promedio →</button>':'')+'</div></div>';
  w.innerHTML='<div class="v70table" tabindex="0" aria-label="Registro de calificaciones, desplazable"><table><thead><tr><th>Estudiante</th>'+hdr+'</tr></thead><tbody>'+drows+'</tbody></table></div>'+
@@ -196,7 +196,7 @@ function render(){if(!valid()||!data)return;dirty.clear();const w=e('workspace')
  if(e('jump-docs'))e('jump-docs').onclick=()=>w.querySelector('.v70docs')?.scrollIntoView({block:'start',behavior:'smooth'});
  w.querySelector('tbody').addEventListener('input',change);w.querySelector('tbody').addEventListener('change',change);
  if(e('go-socio'))e('go-socio').onclick=goSocio;
- if(e('save'))e('save').onclick=save;if(e('excel'))e('excel').onclick=excel;
+ if(e('save'))e('save').onclick=save;if(e('excel'))e('excel').onclick=()=>excel(false);if(e('siee'))e('siee').onclick=()=>excel(true);
  e('reload').onclick=()=>{if(discard())load(group)};
  if(e('reports'))e('reports').onclick=report;
  if(e('cert'))e('cert').onclick=()=>certificate(true);
@@ -242,11 +242,33 @@ async function save(){if(!valid()||busy||!dirty.size||!writable())return;
 function requireSaved(){if(!valid()||busy||!data)return false;if(dirty.size){status('Guarda los cambios antes de exportar o imprimir.');return false}return true}
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 const safe=v=>String(v).replace(/[^\p{L}\p{N}_-]+/gu,'_');
-function institutionalSheet(wb,name,subtitle,headers,rows,imageId,wideColumns=[],headHeight=48){
+// Ajusta la imagen a un área máxima, conservando SIEMPRE su relación de aspecto.
+function fitLogo(width,height,maxWidth=150,maxHeight=110){
+ if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)return null;
+ const ratio=Math.min(maxWidth/width,maxHeight/height);
+ return {width:width*ratio,height:height*ratio}
+}
+function pngDimensions(buffer){
+ const b=new DataView(buffer);
+ if(b.byteLength<24||b.getUint32(0)!==0x89504e47||b.getUint32(4)!==0x0d0a1a0a||b.getUint32(12)!==0x49484452)return null;
+ return {width:b.getUint32(16),height:b.getUint32(20)}
+}
+async function institutionalLogo(wb){
+ const logo=await getUebraLogoExcel();if(!logo)return null;
+ let dimensions;try{dimensions=pngDimensions(logo.buffer)}catch(err){}
+ if(!dimensions){
+  const url=URL.createObjectURL(new Blob([logo.buffer],{type:logo.extension==='jpeg'?'image/jpeg':'image/png'}));
+  try{dimensions=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve({width:img.naturalWidth,height:img.naturalHeight});img.onerror=()=>reject(Error('Escudo no válido'));img.src=url})}
+  catch(err){return null}finally{URL.revokeObjectURL(url)}
+ }
+ const ext=fitLogo(dimensions.width,dimensions.height);
+ return ext?{id:wb.addImage(logo),ext}:null
+}
+function institutionalSheet(wb,name,subtitle,headers,rows,logoImage,wideColumns=[],headHeight=48){
  const ws=wb.addWorksheet(name),N=headers.length,end=Math.min(N,8);
  const labels=[school,'REGISTRO DE CALIFICACIONES CUALITATIVAS',levels[data.curso.nivel]+' · '+data.curso.jornada+' · '+data.anio+' · T'+term,subtitle];
  labels.forEach((v,i)=>{const row=i+1;ws.mergeCells(row,3,row,end);const c=ws.getCell(row,3);c.value=v;c.font={name:'Century Gothic',bold:true,size:i===0?13:11,color:{argb:'FF000000'}};c.alignment={horizontal:'center',vertical:'middle',wrapText:true};ws.getRow(row).height=i===3?34:27});
- if(imageId!==null)ws.addImage(imageId,{tl:{col:.05,row:.05},ext:{width:100,height:92},editAs:'oneCell'});
+ if(logoImage)ws.addImage(logoImage.id,{tl:{col:.13,row:.15},ext:logoImage.ext,editAs:'oneCell'});
  ws.getRow(6).values=headers;ws.getRow(6).height=headHeight;
  const edge={style:'thin',color:{argb:'FF000000'}},border={top:edge,bottom:edge,left:edge,right:edge};
  rows.forEach(r=>ws.addRow(r));
@@ -257,8 +279,8 @@ function institutionalSheet(wb,name,subtitle,headers,rows,imageId,wideColumns=[]
  return ws
 }
 function cleanSiee(wb,name,headers,rows){
- const ws=wb.addWorksheet(name);ws.addRow(headers);ws.getRow(1).height=100;ws.getRow(1).alignment={wrapText:true,vertical:'middle'};
- headers.forEach((_,i)=>ws.getColumn(i+1).width=24);
+ const ws=wb.addWorksheet(name);ws.addRow(headers);const width=36;const lines=Math.max(1,...headers.map(v=>Math.ceil(String(v??'').length/30)));ws.getRow(1).height=Math.max(28,Math.min(250,lines*15+12));ws.getRow(1).alignment={wrapText:true,vertical:'middle',horizontal:'center'};
+ headers.forEach((_,i)=>{ws.getColumn(i+1).width=width;const cell=ws.getCell(1,i+1);cell.font={name:'Century Gothic',size:10,bold:true,color:{argb:'FF000000'}};cell.alignment={wrapText:true,vertical:'middle',horizontal:'center'}});
  rows.forEach(vals=>{const r=ws.addRow(vals);r.height=17;for(let c=1;c<=headers.length;c++){r.getCell(c).font={name:'Century Gothic',size:10};r.getCell(c).numFmt='@'}});
  return ws
 }
@@ -267,7 +289,7 @@ const identity=(s,i)=>[i+1,String(s.cedula||''),s.nombre];
 const groupLabel=x=>x.grupo<=3?x.ambito:x.area+' · '+x.ambito;
 const sheetLabel=x=>('B'+x.grupo+' '+x.ambito).replace(/[\\/:*?\[\]]/g,' ').slice(0,31);
 function workbookData(wb,tr,g,logoId){
- const gs=groups(),periods=Array.from({length:tr},(_,i)=>i+1);let missing=0;
+ const gs=groups(),periods=Array.from({length:tr},(_,i)=>i+1);
  // One institutional sheet for every block visible to the authorized teacher.
  for(const x of gs){
   const gg=x.grupo,cat=groupRows(gg),suf=['Promedio numérico','Valoración cualitativa automática',...(tr===3?['Promedio anual numérico','Valoración anual automática']:[])];
@@ -284,28 +306,37 @@ function workbookData(wb,tr,g,logoId){
   institutionalSheet(wb,'Acompañamiento Integral','CÍVICA Y ACOMPAÑAMIENTO INTEGRAL EN EL AULA · S / F / O / N',h,r,logoId,[],86);
   institutionalSheet(wb,'Comportamiento','EVALUACIÓN COMPORTAMENTAL',[...idHeaders,...periods.map(t=>'Comportamiento T'+t)],data.estudiantes.map((s,i)=>[...identity(s,i),...periods.map(t=>getSocio(s.id,t).behavior)]),logoId,periods.map((_,i)=>i+4));
  }
- // SIEE always refers to the currently selected block. No identity columns or institutional heading.
+}
+// SIEE: un archivo independiente; primera fila = nombres completos de destrezas
+// o habilidades. No incluye estudiante, cédula, promedios, datos informativos ni escudo.
+function sieeWorkbookData(wb,tr,g){
+ let headers,rows;
  if(g===-1){
-  const rows=data.estudiantes.map(s=>[getSocio(s.id,tr).qual]);missing=rows.filter(r=>r[0]==null).length;
-  cleanSiee(wb,'SIEE',['Acompañamiento Integral T'+tr],rows);
+  if(!full()||socioError||skills.length!==9)throw Error('Acompañamiento Integral no disponible para este curso');
+  headers=skills.map(k=>k.habilidad);
+  rows=data.estudiantes.map(s=>getSocio(s.id,tr).values);
  }else{
   const cat=groupRows(g);if(!cat.length)throw Error('No hay destrezas del bloque seleccionado');
-  const rows=data.estudiantes.map(s=>cat.map(c=>record(s.id,tr,g)?.notas?.[String(c.indicador)]||null));
-  missing=rows.reduce((n,r)=>n+r.filter(x=>x==null).length,0);
-  cleanSiee(wb,'SIEE',cat.map(c=>c.descripcion),rows);
-  if(full())cleanSiee(wb,'SIEE Acompañamiento',['Acompañamiento Integral T'+tr],data.estudiantes.map(s=>[getSocio(s.id,tr).qual]));
+  headers=cat.map(c=>c.descripcion);
+  rows=data.estudiantes.map(s=>cat.map(c=>record(s.id,tr,g)?.notas?.[String(c.indicador)]||null));
  }
- return missing
+ // No se filtran las filas en blanco: se conserva toda la nómina y su orden.
+ cleanSiee(wb,'SIEE',headers,rows);
+ return rows.reduce((n,r)=>n+r.filter(x=>x==null).length,0)
 }
-async function excel(){if(!requireSaved()||group===0)return;const cid=course,tr=term,g=group;let message='';disable(true);
+async function excel(sieeOnly=false){if(!requireSaved()||group===0)return;const cid=course,tr=term,g=group;let message='';disable(true);
  try{const fresh=await readCourse(cid);if(!valid())return;setData(fresh);
- if(full()&&socioError)throw Error('Acompañamiento Integral: '+socioError);
+ if((!sieeOnly&&full()||g===-1)&&socioError)throw Error('Acompañamiento Integral: '+socioError);
+ if(!fresh.curso.lectura.includes(g===-1?0:g))throw Error('Ya no tienes acceso al ámbito seleccionado');
  if(!await uebraEnsureExportLibrary('ExcelJS')||!valid())throw Error('Biblioteca Excel no disponible');
- const wb=new ExcelJS.Workbook();wb.creator=school;wb.subject='Registro cualitativo UEBRA+';
- const logo=await getUebraLogoExcel();const logoId=logo?wb.addImage(logo):null;
- const missing=workbookData(wb,tr,g,logoId);
- const bytes=await wb.xlsx.writeBuffer();if(!valid())return;download(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),safe('UEBRA_'+levels[data.curso.nivel]+'_'+data.curso.jornada+'_T'+tr+'_'+(g===-1?'ACOMPANAMIENTO':'bloque_'+g))+'.xlsx');
- message='Excel generado · '+missing+' valoraciones pendientes en la hoja SIEE. Verifica el bloque y el orden de la nómina antes de subir.';
+ const wb=new ExcelJS.Workbook();wb.creator=school;wb.subject=sieeOnly?'Valoraciones para SIEE':'Registro cualitativo UEBRA+';
+ let missing=0;
+ if(sieeOnly)missing=sieeWorkbookData(wb,tr,g);
+ else workbookData(wb,tr,g,await institutionalLogo(wb));
+ const bytes=await wb.xlsx.writeBuffer();if(!valid())return;
+ const filename=(sieeOnly?'SIEE_':'UEBRA_')+levels[data.curso.nivel]+'_'+data.curso.jornada+'_T'+tr+'_'+(g===-1?'ACOMPANAMIENTO':(g>0?'bloque_'+g:''));
+ download(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),safe(filename)+'.xlsx');
+ message=sieeOnly?'SIEE generado · '+missing+' valoraciones pendientes. Verifica el ámbito y el orden de la nómina antes de subir.':'Excel institucional generado correctamente.';
  }catch(err){message='No se pudo exportar: '+err.message}finally{if(valid()){disable(false);render();status(message)}}
 }
 const css='@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}body{font:10pt "Century Gothic",Arial,sans-serif;color:#000;background:white;margin:0}article{break-after:page;page-break-after:always;padding:0 2mm}article:last-child{break-after:auto;page-break-after:auto}header{display:flex;align-items:center;gap:8mm;border-bottom:2px solid #000;padding-bottom:4mm;margin-bottom:5mm}header img{width:23mm;height:23mm;object-fit:contain}header div{text-align:center;flex:1;font-weight:bold}h1{text-align:center;font-size:15pt;margin:5mm 0}h2{font-size:11pt;margin:5mm 0 2mm}table{width:100%;border-collapse:collapse}th,td{border:1pt solid #000;padding:2mm 1.5mm;vertical-align:middle;color:#000}th{font-weight:bold;text-align:center}td:first-child{width:58%;text-align:left}td:not(:first-child){text-align:center}.meta{line-height:1.7}.sign{display:flex;justify-content:space-around;text-align:center;gap:8mm;margin-top:10mm;break-inside:avoid}.sign>div{width:46%;border-top:1pt solid #000;padding-top:2mm}.behavior-print{text-align:left!important;width:80%;overflow-wrap:anywhere}.recommend{min-height:12mm;border:1pt solid #000;padding:3mm;white-space:pre-wrap;overflow-wrap:anywhere}.cert{font-size:12pt;line-height:1.6}.cert h1{font-size:20pt;margin:15mm 0}.cert .student{text-align:center;font-size:16pt;font-weight:bold;margin:9mm 0}.cert .sign{margin-top:24mm}.folio{font-size:8pt;overflow-wrap:anywhere;margin-top:10mm}';
