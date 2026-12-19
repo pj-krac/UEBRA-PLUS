@@ -1,2 +1,0 @@
-V69.1 — corrección de indicador y aviso de sincronización.
-Reemplazar index.html, sw.js, v69.js y v69.css sobre V69 Premium. Probar primero en TEST. No borrar almacenamiento local ni pendientes. No requiere SQL. El diagnóstico de integridad adjunto es de solo lectura; no incorpora interfaz ni edición de datos. No se ha probado contra Supabase.
