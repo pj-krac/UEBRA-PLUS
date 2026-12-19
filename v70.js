@@ -4,6 +4,8 @@
 const app=document.querySelector('#app'),gradeSection=document.querySelector('#calificaciones');
 const grades=V70Calc.letters;
 const title='Inicial y Preparatoria';
+let adminWorkspace=false;
+const currentSection=()=>adminWorkspace?document.querySelector('#admin'):gradeSection;
 const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key=(id,t,g)=>[id,t,g].join('|');
 const levels={1:'Grupo de 3 años',2:'Grupo de 4 años',3:'Primero EGB · Preparatoria'};
@@ -32,7 +34,7 @@ function measurePanel(){
 if(typeof ResizeObserver!=='undefined'){const obs=new ResizeObserver(measurePanel);obs.observe(fixed);const head=app.querySelector('header');if(head)obs.observe(head);const tabs=app.querySelector('.tabs');if(tabs)obs.observe(tabs)}
 window.addEventListener('resize',measurePanel,{passive:true});
 let owner=null,data=null,courses=[],dirty=new Map(),busy=false,group=1,term=1,course='',epoch=0,skills=[],socioError='';
-const valid=()=>d.isConnected&&!gradeSection.classList.contains('hide')&&!app.classList.contains('hide')&&owner===profile?.id&&profile?.activo===true;
+const valid=()=>d.isConnected&&!currentSection().classList.contains('hide')&&!app.classList.contains('hide')&&owner===profile?.id&&profile?.activo===true&&(!adminWorkspace||profile.rol==='ADMIN');
 const record=(id,t,g)=>data.registros.find(r=>r.student_id===id&&Number(r.trimestre)===t&&Number(r.grupo)===g);
 const groupRows=g=>data.catalogo.filter(x=>Number(x.grupo)===g);
 const groups=()=>[...new Map(data.catalogo.map(x=>[Number(x.grupo),x])).values()];
@@ -40,7 +42,7 @@ const locked=()=>data?.cierres?.find(x=>Number(x.trimestre)===term)?.bloqueado!=
 const writable=()=>!!data&&!locked()&&(group===-1?data.socioWritable===true&&!socioError:group>=0&&data.curso.escritura.includes(group));
 const options=(value,disabled=false)=>'<option value="">—</option>'+grades.map(g=>'<option '+(g===value?'selected ':'')+'value="'+g+'">'+g+'</option>').join('');
 const isAdmin=()=>data?.curso?.admin===true;
-const full=()=>data?.curso?.lectura?.includes(0);
+const full=()=>data?.curso?.lectura?.includes(0)&&(adminWorkspace||data?.curso?.tutor===true);
 const sorted=res=>({...res,estudiantes:[...res.estudiantes].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es')||a.id.localeCompare(b.id))});
 async function readCourse(cid){const res=await rpc('v70_get',{p_course_id:cid});if(res?.curso?.id!==cid||!Array.isArray(res.estudiantes)||!Array.isArray(res.registros)||!Array.isArray(res.catalogo)||!Array.isArray(res.cierres))throw Error('Respuesta incompleta');
  // La lista institucional se reutiliza por la misma RPC que el módulo de tutoría. Sin registro duplicado.
@@ -52,7 +54,9 @@ async function readCourse(cid){const res=await rpc('v70_get',{p_course_id:cid});
  if(res.curso.lectura.includes(0)&&!res.socioError){try{res.socioWritable=await rpc('v706_socio_access',{p_course_id:cid})===true}catch(err){res.socioAccessError='No se pudo confirmar el permiso de registro de Acompañamiento. Verifica el SQL V70.6.'}}
  return sorted(res)
 }
-function setData(res){data=res;skills=res.skills||[];socioError=res.socioError||''}
+function setData(res){
+ if(!adminWorkspace){const own=courses.find(c=>c.id===res.curso.id);if(!own)throw Error('Curso no asignado');res={...res,curso:{...res.curso,escritura:res.curso.escritura.filter(g=>own.escritura.includes(g)),admin:false,tutor:own.tutor}};if(!own.tutor)res.socioWritable=false;}
+ data=res;skills=res.skills||[];socioError=res.socioError||''}
 function getSocio(id,t){const found=(data.socio||[]).filter(r=>r.student_id===id&&Number(r.trimestre)===t);
  const values=skills.map(k=>{const matches=found.filter(r=>r.habilidad_codigo===k.codigo);return matches.length===1&&['S','F','O','N'].includes(matches[0].valor)?matches[0].valor:null});
  // Los cálculos son los mismos de la versión de producción: socioLocal y behaviorLocal.
@@ -81,19 +85,20 @@ function updateReferences(row,notes){for(const f of ['summary','annual']){const 
 function skillText(value){return sieeReferenceHeader(value)}
 async function goSocio(){if(busy||!valid()||!full())return;if(dirty.size&&!confirm('Hay cambios sin guardar. ¿Salir sin guardarlos?'))return;const cid=course,session=owner;resetWorkspace();await showGrades();if(profile?.id!==session||gradeSection.classList.contains('hide')||gradeAssignment!==null)return;const target=[...document.querySelectorAll('#gradesBody .grade-card[data-course-id]')].find(card=>card.dataset.courseId===cid&&card.dataset.subjectKey==='TUTORIA')?.querySelector('[data-grade-open]');if(target)target.click();else toast('No se encontró la asignación de Acompañamiento Integral para este curso. Consulta con Administración.')}
 
-function resetWorkspace(){epoch++;dirty.clear();data=null;skills=[];socioError='';courses=[];owner=null;busy=false;e('content').replaceChildren();e('filters').replaceChildren();e('toolbar').replaceChildren();d.remove()}
-function safeClose(){if(busy)return;if(dirty.size&&!confirm('Hay cambios sin guardar. ¿Salir sin guardarlos?'))return;resetWorkspace();showGrades()}
+function resetWorkspace(){epoch++;adminWorkspace=false;dirty.clear();data=null;skills=[];socioError='';courses=[];owner=null;busy=false;e('content').replaceChildren();e('filters').replaceChildren();e('toolbar').replaceChildren();d.remove()}
+function safeClose(){if(busy)return;if(dirty.size&&!confirm('Hay cambios sin guardar. ¿Salir sin guardarlos?'))return;const back=adminWorkspace;resetWorkspace();if(back)showGradeConsolidated();else showGrades()}
 e('close').onclick=safeClose;
-function sync(){if(d.isConnected&&(!profile?.activo||app.classList.contains('hide')||owner!==profile?.id||gradeSection.classList.contains('hide')))resetWorkspace()}
+function sync(){if(d.isConnected&&(!profile?.activo||app.classList.contains('hide')||owner!==profile?.id||currentSection().classList.contains('hide')))resetWorkspace()}
 new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['class']});
 new MutationObserver(sync).observe(gradeSection,{attributes:true,attributeFilter:['class']});
+new MutationObserver(sync).observe(document.querySelector('#admin'),{attributes:true,attributeFilter:['class']});
 document.addEventListener('click',evt=>{
- const target=evt.target.closest('#app .tabs .tab,#app .r7Quick button');
+ const target=evt.target.closest('#app .tabs .tab,#app .r7Quick button,#app [data-admin]');
  if(!target||!d.isConnected)return;
  if(busy||(dirty.size&&!confirm('Hay cambios sin guardar. ¿Salir sin guardarlos?'))){evt.preventDefault();evt.stopImmediatePropagation();return}
  resetWorkspace();
 },true);
-app.querySelector('.v60-release').textContent='V70.10 · ACADÉMICA';
+app.querySelector('.v60-release').textContent='V72.0 · ACADÉMICA';
 const legacyGrades=showGrades;
 let gradeRequest=0;
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
@@ -106,6 +111,22 @@ async function hasEarlySchedule(){
  if(r.error)return false;
  return (r.data||[]).some(s=>earlyName(s.courses?.nombre))
 }
+// Sólo cursos realmente asignados a la cuenta docente. El alcance administrativo
+// se conserva en la RPC y en la gestión explícita de Administración.
+async function personalCourses(list){
+ if(!teacher?.id||teacher.activo!==true)return [];
+ const schedules=await uebraExportReadAll(()=>sb.from('schedules').select('course_id,asignatura').eq('teacher_id',teacher.id).eq('activo',true).order('id'));
+ return list.flatMap(c=>{
+  const subjects=schedules.filter(x=>x.course_id===c.id).map(x=>norm(x.asignatura).replace(/_/g,' '));
+  const tutor=subjects.some(x=>x==='TUTORIA');
+  const ci=subjects.some(x=>x.startsWith('CURRICULO INTEGRADOR')||x.startsWith('AMBITOS DE APRENDIZAJE')||x==='DOCENTE DE AULA');
+  const eca=subjects.some(x=>['ECA','EDUCACION CULTURAL Y ARTISTICA','EDUCACION CULTURAL ARTISTICA'].includes(x));
+  const ef=subjects.includes('EDUCACION FISICA');
+  const own=[...(tutor?[0,1,2,3]:ci?[1,2,3]:[]),...(c.nivel===3&&eca?[4,5,6]:[]),...(c.nivel===3&&ef?[7,8,9]:[])];
+  const escritura=c.escritura.filter(g=>own.includes(Number(g)));
+  return escritura.length?[{...c,escritura,tutor}]:[];
+ });
+}
 function addQualCards(host,authorized){
  const cardSection=document.createElement('section');cardSection.id='v70Cards';cardSection.className='v70cards';
  const heading=document.createElement('h3');heading.textContent='Calificaciones cualitativas';cardSection.append(heading);
@@ -114,7 +135,7 @@ function addQualCards(host,authorized){
   const card=document.createElement('div');card.className='grade-card v70coursecard';
   const area=areas(c),writable=area.length>0;
   card.innerHTML='<h3>'+h(cardTitle(c))+'</h3><div class="muted">'+h(c.jornada)+'</div><p>'+h(area.join(' · ')||'Consulta de valoraciones')+'</p><button class="primary" type="button" data-v70-course="'+h(c.id)+'">'+(writable?'Ingresar calificaciones':'Consultar calificaciones')+'</button>'+
-   (c.lectura?.includes(0)?'<button type="button" data-v70-socio="'+h(c.id)+'">Acompañamiento integral</button><button type="button" data-v70-reports="'+h(c.id)+'">Consolidado e informes</button>':'');
+   (c.tutor&&c.lectura?.includes(0)?'<button type="button" data-v70-socio="'+h(c.id)+'">Acompañamiento integral</button><button type="button" data-v70-reports="'+h(c.id)+'">Consolidado e informes</button>':'');
   card.querySelector('[data-v70-course]').onclick=()=>open(c.id);
   const soc=card.querySelector('[data-v70-socio]');if(soc)soc.onclick=()=>open(c.id,-1);
   const docs=card.querySelector('[data-v70-reports]');if(docs)docs.onclick=()=>open(c.id,undefined,true);
@@ -136,7 +157,9 @@ showGrades=async function(){
   const list=await rpc('v70_courses');
   if(request!==gradeRequest||profile?.id!==session||gradeSection.classList.contains('hide')||gradeAssignment!==null||host.firstElementChild!==marker)return;
   if(!Array.isArray(list))throw Error('Respuesta de cursos cualitativos inválida');
-  if(list.length){addQualCards(host,list);return}
+  const mine=await personalCourses(list);
+  if(request!==gradeRequest||profile?.id!==session||host.firstElementChild!==marker||gradeSection.classList.contains('hide'))return;
+  if(mine.length){addQualCards(host,mine);return}
   if(await hasEarlySchedule()&&request===gradeRequest&&profile?.id===session&&host.firstElementChild===marker&&!gradeSection.classList.contains('hide')){
     const hint=document.createElement('div');hint.className='card notice';hint.textContent='Tu horario incluye Inicial o Preparatoria, pero la asignación aún no está reconocida para el módulo cualitativo. Solicita a Administración revisar la asignatura o tutoría. No se habilitarán otros cursos.';
     host.prepend(hint)
@@ -146,13 +169,18 @@ showGrades=async function(){
   if(profile?.rol==='ADMIN'||await hasEarlySchedule()){if(request!==gradeRequest||profile?.id!==session||host.firstElementChild!==marker||gradeSection.classList.contains('hide'))return;const hint=document.createElement('div');hint.className='card notice';hint.textContent='No se pudo consultar Inicial o Preparatoria: '+err.message;host.prepend(hint)}
  }
 };
-async function open(preferredCourse,preferredGroup,focusDocs=false){
- if(!profile?.activo||!navigator.onLine||gradeSection.classList.contains('hide'))return;
- const host=document.querySelector('#gradesBody');if(!host)return;
+async function open(preferredCourse,preferredGroup,focusDocs=false,adminMode=false){
+ if(!profile?.activo||!navigator.onLine||(adminMode&&profile.rol!=='ADMIN'))return;
+ if(d.isConnected)resetWorkspace();adminWorkspace=adminMode;
+ if(currentSection().classList.contains('hide'))return;
+ const host=document.querySelector(adminMode?'#adminBody':'#gradesBody');if(!host)return;
  owner=profile.id;data=null;skills=[];socioError='';busy=false;dirty.clear();host.replaceChildren(d);const token=++epoch;
  status('Consultando cursos autorizados…');e('content').replaceChildren();e('filters').replaceChildren();e('toolbar').replaceChildren();
  try{
   courses=await rpc('v70_courses');if(!valid()||token!==epoch)return;
+  if(!adminMode)courses=await personalCourses(courses);
+  if(!valid()||token!==epoch)return;
+  e('close').textContent=adminMode?'← Consolidados':'← Calificaciones';
   if(!Array.isArray(courses)||!courses.length){status('No hay cursos de Inicial o Preparatoria autorizados para esta cuenta.');return}
   e('filters').innerHTML='<div class="v70filters"><label>Grado y jornada<select data-v="course"><option value="">Seleccionar curso</option>'+courses.map(c=>'<option value="'+h(c.id)+'">'+h(cardTitle(c))+' · '+h(c.jornada)+'</option>').join('')+'</select></label><label>Trimestre<select data-v="term"><option value="1">Primero</option><option value="2">Segundo</option><option value="3">Tercero</option></select></label><label>Bloque o ámbito<select data-v="group" disabled><option>Seleccione curso</option></select></label></div>';e('content').innerHTML='<div data-v="workspace"></div>';
   term=1;group=1;course='';status('Selecciona el curso.');
@@ -399,4 +427,12 @@ async function certificate(emit){if(!requireSaved()||!isAdmin())return;const ids
  if(!valid()||!rows?.length)throw Error('No hay certificados emitidos en la selección.');await writePrint(w,rows.map(certHtml).join(''),'Certificados UEBRA+');status(rows.length+' certificado(s) preparados.');
  }catch(err){w?.close();if(valid())status('Certificados: '+err.message)}finally{if(valid())disable(false)}
 }
+// Interfaz de lectura para consolidados y seguimiento; no muta el editor.
+window.v72ReadQualitative=async cid=>{
+ if(profile?.rol!=='ADMIN'||profile?.activo!==true)throw Error('Acceso administrativo requerido');
+ const res=await readCourse(cid);
+ if(res.curso.admin!==true||!res.curso.lectura.includes(0)||res.socioError)throw Error(res.socioError||'Lectura cualitativa incompleta');
+ return res;
+};
+window.v72QualManagement=cid=>open(cid,undefined,true,true);
 })();
