@@ -148,6 +148,7 @@ window.v72TeacherWatch=async function(){
   refreshOptions();el('shift').onchange=refreshOptions;
   const reset=()=>{seq++;el('summary').replaceChildren();el('detail').replaceChildren();el('status').textContent='Pulsa Consultar / actualizar.';el('refresh').disabled=!el('course').value};
   el('course').onchange=el('term').onchange=reset;
+  if(typeof window.v721MountInputBackup==='function')window.v721MountInputBackup(root,{live,rank,early});
   el('refresh').onclick=async()=>{
    const c=courses.find(x=>x.id===el('course').value),t=Number(el('term').value),token=++seq;if(!c)return;
    const valid=()=>live()&&seq===token&&el('course').value===c.id&&Number(el('term').value)===t;
@@ -208,5 +209,5 @@ window.v72TeacherWatch=async function(){
   };
  }catch(e){if(live())root.textContent='No se pudieron consultar los cursos: '+e.message}
 };
-document.querySelector('.v60-release').textContent='V72.0 · ACADÉMICA';
+document.querySelector('.v60-release').textContent='V72.1 · ACADÉMICA';
 })();

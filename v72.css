@@ -7,3 +7,9 @@
 #teacherWatchBody [data-w=detail]{scroll-margin-top:90px}#teacherWatchBody [data-w=status]{font-weight:600;color:#17486e;margin:12px 0}
 @media(max-width:900px){.v72-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.v72-filters{grid-template-columns:1fr}.v72-actions{align-items:stretch;flex-direction:column}.v72-actions>button{width:100%}.v72-scroll th:first-child,.v72-scroll td:first-child{min-width:160px}.v72-scroll{max-height:60vh}}
+/* V72.1 — respaldo de insumos */
+.v721-backup{margin:18px 0;padding:17px;border:1px solid #d8e3ed;border-left:4px solid #ad8c48;border-radius:12px;background:#f8fbfd;color:#173654}
+.v721-backup-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,230px);gap:14px;align-items:start}.v721-backup h3{margin:0 0 6px;color:#173654}.v721-backup p{margin:7px 0;font-size:14px}
+.v721-backup-head label{display:grid;gap:6px;margin:0}.v721-backup-head select{min-width:0;width:100%;min-height:39px}
+.v721-backup .v72-actions{margin-top:14px}.v721-backup [hidden]{display:none!important}.v721-privacy{color:#526476}.v721-backup [data-backup=status]{white-space:normal;overflow-wrap:anywhere;min-height:1.3em}
+@media(max-width:700px){.v721-backup-head{grid-template-columns:minmax(0,1fr)}}
