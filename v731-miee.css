@@ -1,0 +1,11 @@
+/* Alcance exclusivo de V73.1 (escritorio y móviles). */
+.v731-admin,.v731-manager,.v731-simulator{border:1px solid #cbd9e6;border-radius:12px;padding:14px;margin:12px 0}
+.v731-simulator summary{font-weight:700;cursor:pointer;margin-bottom:10px}
+.v731-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin:12px 0}
+.v731-fields label,.v731-manager>label,.v731-item-controls label{display:flex;flex-direction:column;gap:4px;font-weight:600;min-width:0}
+.v731-fields input,.v731-fields select,.v731-manager input,.v731-item-controls select{min-height:42px;width:100%;box-sizing:border-box;font:inherit}
+.v731-simulator button,.v731-manager button{margin:8px 8px 0 0;min-height:42px}
+.v731-item-controls{display:flex;align-items:end;gap:10px;flex-wrap:wrap;border-top:1px solid #d9e3ef;margin-top:8px;padding-top:8px}
+.v731-item-controls .v73-tag{align-self:center;margin:0}.v731-item-controls label{flex:1;max-width:240px}.v731-item-controls button{min-height:42px}
+.v731-result{margin:10px 0}.v731-teacher .v73-tools label{flex:1}
+@media(max-width:620px){.v731-teacher .v73-tools{display:block}.v731-item-controls{align-items:stretch}.v731-item-controls label,.v731-item-controls button{max-width:none;flex:1 1 100%}.v731-admin,.v731-manager,.v731-simulator{padding:10px}.v731-simulator button,.v731-manager button{width:100%;margin-right:0}}
