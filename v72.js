@@ -209,5 +209,5 @@ window.v72TeacherWatch=async function(){
   };
  }catch(e){if(live())root.textContent='No se pudieron consultar los cursos: '+e.message}
 };
-document.querySelector('.v60-release').textContent='V73.2 · MIEE';
+document.querySelector('.v60-release').textContent='V73.2 R3 · MIEE';
 })();

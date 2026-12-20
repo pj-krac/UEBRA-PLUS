@@ -27,13 +27,13 @@
   const s=String(value).trim().replace(',','.');
   if(!/^\d{1,2}(?:\.\d{1,2})?$/.test(s))throw new Error('Nota inválida: '+s);
   const [a,b='']=s.split('.'),n=Number(a)*100+Number(b.padEnd(2,'0'));
-  if(n<100||n>1000)throw new Error('Nota fuera de escala 1,00–10,00');
+  if(n<0||n>1000)throw new Error('Aporte fuera de escala 0,00–10,00');
   return n;
  }
  const avg=arr=>arr.length?Math.floor(arr.reduce((a,b)=>a+b,0)/arr.length):null;
  const val=n=>n===null?null:n/100;
  const fmt=n=>n===null||n===undefined?'—':Number(n).toFixed(2).replace('.',',');
- function elementalCode(n){const x=cents(n);return x===null?null:QUAL[10-Math.floor(x/100)]}
+ function elementalCode(n){const x=cents(n);return x===null?null:QUAL[10-Math.floor(Math.max(100,x)/100)]}
  function evaluate(l,inputs,project){
   if(!['ELEMENTAL','NUMERIC'].includes(l))return {status:'NO_APLICA',total:null};
   if(!Array.isArray(inputs))throw Error('Lista de evidencias inválida');
@@ -61,19 +61,21 @@
   const p1=avg(groups[1]),p2=avg(groups[2]),p3=avg(groups[3]),f=avg(form),s=avg(sum);
   const weightedF=l==='NUMERIC'&&f!==null?Math.floor(f*70/100):null;
   const weightedS=l==='NUMERIC'&&s!==null?Math.floor(s*30/100):null;
-  const total=issues.length?null:l==='ELEMENTAL'?avg([p1,p2,p3]):weightedF+weightedS;
-  return {status:issues.length?'PENDIENTE':'SIMULACION_COMPLETA',p1:val(p1),p2:val(p2),p3:val(p3),formativa:val(f),sumativa:val(s),ponderadoF:val(weightedF),ponderadoS:val(weightedS),total:val(total),equivalencia:l==='ELEMENTAL'&&total!==null?elementalCode(val(total)):null,issues:[...new Set(issues)]};
+  const bruto=issues.length?null:l==='ELEMENTAL'?avg([p1,p2,p3]):weightedF+weightedS;
+  const total=bruto===null?null:Math.max(100,bruto);
+  return {status:issues.length?'PENDIENTE':'SIMULACION_COMPLETA',p1:val(p1),p2:val(p2),p3:val(p3),formativa:val(f),sumativa:val(s),ponderadoF:val(weightedF),ponderadoS:val(weightedS),total:val(total),totalBruto:val(bruto),ajusteMinimo:bruto!==null&&bruto<100,equivalencia:l==='ELEMENTAL'&&total!==null?elementalCode(val(total)):null,issues:[...new Set(issues)]};
  }
  function annual(values){if(!Array.isArray(values)||values.length!==3)return null;const c=values.map(cents);return c.includes(null)?null:val(avg(c))}
  function improvementSum(original,additional){
   const o=cents(original),a=cents(additional);
-  if(o===null||a===null)return {status:'PENDIENTE',value:null};
+  if(o===null||a===null||a<100)return {status:'PENDIENTE',value:null};
+  if(o===0)return {status:'NO_APLICA_0',value:0};
   if(o===700)return {status:'CONSULTAR_7_EXACTO',value:val(o)};
   if(o>=900)return {status:'NO_APLICA',value:val(o)};
   const cap=o<700?700:900;
   return {status:o<700?'CON_REFUERZO':'DIRECTA',value:val(Math.max(o,Math.min(cap,avg([o,a]))))};
  }
- function improvementForm(original,additional){const o=cents(original),a=cents(additional);return o===null||a===null?null:val(Math.max(o,avg([o,a])))}
+ function improvementForm(original,additional){const o=cents(original),a=cents(additional);return o===null||a===null||a<100?null:val(Math.max(o,avg([o,a])))}
  function minInputs(hours){const h=Number(hours);return Number.isInteger(h)&&h>0?(h<=3?3:h<=5?5:9):null}
  const api=Object.freeze({YEAR,QUAL,bounds,proposed,level,validDate,calendarValid,partial,kindAllowed,cents,fmt,elementalCode,evaluate,annual,improvementSum,improvementForm,minInputs});
  if(typeof module==='object'&&module.exports)module.exports=api;else global.V731Engine=api;

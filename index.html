@@ -197,7 +197,7 @@ input[type="text"],input[type="email"],input[type="password"],input[type="number
 <section id="vicerrectorado" class="hide"><div id="viceBody"></div></section>
 <section id="myLow" class="hide"><div id="myLowBody"></div></section><section id="academic45" class="hide"><div id="academic45Body"></div></section><section id="teacherWatch" class="hide"><div id="teacherWatchBody"></div></section><section id="admin" class="hide"><div class="card"><h2>Panel administrador</h2><div class="admin-grid"><button data-admin="students">👨‍🎓 Estudiantes</button><button data-admin="teachers">👨‍🏫 Docentes</button><button data-admin="schedules">🗓 Horarios</button><button data-admin="reports">📊 Reportes</button><button data-admin="attendanceexcel">📥 Excel de asistencia</button><button data-admin="followup">📈 Seguimiento directivo</button><button data-admin="missing">📋 Clases sin registro</button><button data-admin="calendar">📅 Calendario institucional</button><button data-admin="attendance">📝 Registrar asistencia</button><button data-admin="gradesconsolidated">📊 Consolidado de calificaciones</button><button data-admin="academicdocs">📄 Documentos Académicos</button><button data-admin="families">👨‍👩‍👧 UEBRA Familias</button><button data-admin="dataupdate">🔄 Actualización de datos</button><button data-admin="planningperiods">📅 Períodos de planificación</button><button data-admin="periodclosure">🔒 Cierre trimestral</button><button data-admin="yearclosure">🎓 Cierre de año lectivo</button><button data-admin="r7supervision">Seguimiento docente · consulta</button><button data-admin="backup">📦 Respaldos académicos</button><button data-admin="evaluationtransition">📘 Transición de evaluación 2026</button><button data-admin="projects">📁 Proyectos interdisciplinares</button></div></div><div id="adminBody"></div></section>
 </main></div><div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="./v73-transition.js?v=731"></script><script src="./v731-miee-engine.js?v=731"></script><script src="./v731-miee.js?v=732"></script><script src="./v732-miee.js?v=732"></script><script src="./config.js"></script><script src="./mejoras.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+<script src="./v73-transition.js?v=731"></script><script src="./v731-miee-engine.js?v=7323"></script><script src="./v731-miee.js?v=7323"></script><script src="./v732-miee.js?v=7323"></script><script src="./config.js"></script><script src="./mejoras.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
 const uebraExportLoads=new Map();
 async function uebraEnsureExportLibrary(name){
  if(window[name])return true;
@@ -1170,8 +1170,8 @@ async function saveProjectContributions(existingRows){
   }
 
   let nota=parseGrade(raw);
-  if(!Number.isFinite(nota)||nota<((typeof V732!=='undefined'&&V732.active(gradeAssignment,gradeTrimester))?1:0)||nota>10){
-   toast('Revise la escala de calificación del proyecto (1 a 10 en el nuevo MIEE).',true);
+  if(!Number.isFinite(nota)||nota<0||nota>10){
+   toast('Revise la escala del aporte del proyecto (0 a 10).',true);
    return;
   }
 
@@ -1281,9 +1281,9 @@ async function openGradeItem(item){
  }
  let impMap=new Map(improvements.map(x=>[x.student_grade_id,x]));
  box.innerHTML=`<div class="card"><div class="grade-head"><div class="grow"><h2>${esc(item.nombre)}</h2><div class="muted">${esc(gradeSubjectLabel(gradeAssignment.asignatura))} · ${esc(gradeAssignment.grado)} · ${gradeTrimester}.º trimestre · ${esc(item.tipo==='OTRO'&&item.descripcion?('Otro: '+item.descripcion):gradeTypeName(item.tipo))}</div></div><button id="gradeItemBack">← Insumos</button></div></div>
- <div class="card"><div class="row"><b class="grow">Nómina de estudiantes</b><span class="muted">Nota de ${item._v732Kind?1:0} a 10</span></div>
+ <div class="card"><div class="row"><b class="grow">Nómina de estudiantes</b><span class="muted">Nota de 0 a 10${item._v732Kind?" · Vacío: pendiente":""}</span></div>
  <div class="card"><b>Pegar notas desde Excel</b><p class="muted">Copie dos columnas de Excel: nombre completo o cédula, y nota. No importa el orden. Los espacios vacíos conservan las notas anteriores.</p><textarea id="gradePaste" rows="5" style="width:100%" placeholder="Nombre completo o cédula [TAB] Nota"></textarea><button id="gradePastePreview" type="button">Validar y previsualizar</button><div id="gradePasteResult"></div></div><div id="gradeStudentRows">${gradeStudents.map((st,i)=>{
-   let g=map.get(st.id),imp=g?impMap.get(g.id):null,final=g?.nota==null?null:effectiveGradeLocal(g.nota,imp,item),canImprove=g?.nota!=null&&Number(g.nota)<9&&!(item._v732Kind==='S'&&Number(g.nota)===7);
+   let g=map.get(st.id),imp=g?impMap.get(g.id):null,final=g?.nota==null?null:effectiveGradeLocal(g.nota,imp,item),canImprove=g?.nota!=null&&Number(g.nota)<9&&!(item._v732Kind==='S'&&[0,7].includes(Number(g.nota)));
    return `<div class="grade-student-v2" data-grade-student="${st.id}">
     <div class="grade-student-main">
      <div><b>${i+1}. ${esc(st.nombre)}</b><div class="muted">${esc(st.cedula||'')}</div></div>
@@ -1317,7 +1317,7 @@ async function openGradeItem(item){
    const st=matches[0];
    if(seen.has(st.id)){blocked.add(st.id);issues.push(key+': duplicado; todas sus filas se omiten.');continue;}seen.add(st.id);
    if(!val){issues.push(key+': nota vacía; se conserva el registro.');continue;}
-   if(!/^\d{1,2}(?:[.,]\d{1,2})?$/.test(val)||!Number.isFinite(parseGrade(val))||parseGrade(val)>10||(item._v732Kind&&parseGrade(val)<1)){issues.push(key+': nota inválida.');continue;}
+   if(!/^\d{1,2}(?:[.,]\d{1,2})?$/.test(val)||!Number.isFinite(parseGrade(val))||parseGrade(val)>10){issues.push(key+': nota inválida.');continue;}
    const row=rows.find(r=>r.dataset.gradeStudent===String(st.id));if(row)changes.push({row,val,id:st.id});
   }
   const safe=changes.filter(x=>!blocked.has(x.id));
@@ -1343,7 +1343,7 @@ async function saveGradeItem(item,map){
   let raw=r.querySelector('.grade-input').value.trim();
   if(raw==='')continue;
   let nota=parseGrade(raw);
-  if(!Number.isFinite(nota)||nota<(item._v732Kind?1:0)||nota>10){toast(item._v732Kind?'Todas las notas deben estar entre 1 y 10.':'Todas las notas deben estar entre 0 y 10.',true);r.querySelector('.grade-input').focus();return}
+  if(!Number.isFinite(nota)||nota<0||nota>10){toast('Todas las notas deben estar entre 0 y 10.',true);r.querySelector('.grade-input').focus();return}
   const old=map.get(r.dataset.gradeStudent)?.nota;
   if(old!=null && (Number(old)===nota || inputGrade(old)===raw))continue;
   payload.push({grade_item_id:item.id,student_id:r.dataset.gradeStudent,nota});
@@ -1361,6 +1361,7 @@ async function saveGradeItem(item,map){
 function openGradeImprovement(item,st,g,imp){
  let original=Number(g.nota),withReinforcement=original<7,box=$('#gradesBody');
  if(original>=9){toast('Las notas de 9,00 o más no requieren mejora.',true);return}
+ if(item._v732Kind==='S'&&[0,7].includes(original)){toast('Para sumativas de 0,00 o 7,00 corresponde revisión institucional.',true);return}
  let finalNow=effectiveGradeLocal(original,imp,item);
  box.innerHTML=`<div class="card"><div class="grade-head"><div class="grow"><h2>Mejora de calificación</h2><div class="muted">${esc(st.nombre)} · ${esc(item.nombre)}</div></div><button id="improveBack">← Volver</button></div></div>
  <div class="improve-box">
@@ -2718,7 +2719,7 @@ async function downloadMySubjectGrades(a){
   if(!['ANIMACION_LECTURA','OVP','TUTORIA'].includes(key)){const inputs=await uebraLoadExportInputs(a);uebraAppendInputSheets(wb,a,students,inputs)}
   if(headers.includes('T1 formativa /10')){for(let t=1;t<=3;t++){const indexes=[0,1,2];for(let j=0;j<t;j++)indexes.push(3+j*5,4+j*5,5+j*5,6+j*5,7+j*5);r7Sheet(wb,['Primer trimestre','T1 y T2','T1 T2 T3'][t-1],`${a.grado} · ${a.jornada}`,indexes.map(i=>headers[i]),rows.map(r=>indexes.map(i=>r[i])),{title:"REPORTE DE CALIFICACIONES · "+["PRIMER TRIMESTRE","T1 Y T2","T1 T2 T3"][t-1],subject:subjectLabel,teacher:teacherName});}}
   if(mieeExport){for(const t of [2,3])if(mieeExport.modes[t-1].activo){const map=mieeExport.components.get(t);
-    r7Sheet(wb,'Parciales T'+t,`${a.grado} · ${a.jornada}`,['N.º','Cédula','Estudiante','P1','P2','P3','Trimestral','Equivalencia','Estado'],students.map((st,i)=>{const c=map.get(st.id)||{};return [i+1,st.cedula||'',st.nombre,c.p1??null,c.p2??null,c.p3??null,c.total??null,c.equivalencia??null,c.estado||'PENDIENTE']}),{title:'AVANCE POR PARCIALES · T'+t,subject:subjectLabel,teacher:teacherName});
+    r7Sheet(wb,'Parciales T'+t,`${a.grado} · ${a.jornada}`,['N.º','Cédula','Estudiante','P1','P2','P3','Promedio bruto','Trimestral','Equivalencia','Estado'],students.map((st,i)=>{const c=map.get(st.id)||{};return [i+1,st.cedula||'',st.nombre,c.p1??null,c.p2??null,c.p3??null,c.total_bruto??c.total??null,c.total??null,c.equivalencia??null,c.estado||'PENDIENTE']}),{title:'AVANCE POR PARCIALES · T'+t,subject:subjectLabel,teacher:teacherName});
   }}
   await v54CheckRoster(a.course_id,students,exportOwner);
   await r7InstitutionalFinish(wb);
@@ -3027,7 +3028,7 @@ async function downloadGradeConsolidatedExcel(){
 
 let toastTimer=null;function toast(msg,isError=false){let t=$('#toast');if(!t)return;t.textContent=msg;t.classList.toggle('error',!!isError);t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3200)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
-$('#sync')?.addEventListener('click',()=>retryOfflineQueue(true));window.addEventListener('online',async()=>{await updateQueueIndicator();await retryOfflineQueue(true)});window.addEventListener('offline',updateQueueIndicator);if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=72.1',{updateViaCache:'none'}).then(r=>r.update()).catch(console.warn));
+$('#sync')?.addEventListener('click',()=>retryOfflineQueue(true));window.addEventListener('online',async()=>{await updateQueueIndicator();await retryOfflineQueue(true)});window.addEventListener('offline',updateQueueIndicator);if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=7323',{updateViaCache:'none'}).then(r=>r.update()).catch(console.warn));
 window.addEventListener('DOMContentLoaded',()=>uebraStartSession());
 
 
@@ -3843,4 +3844,4 @@ async function r7Supervision(){if(!r7Admin())return;const host=$('#adminBody'),o
 function r7Navigation(){const app=$('#app'),tabs=app.querySelector('.tabs'),header=app.querySelector('header');const toggle=document.createElement('button');toggle.type='button';toggle.id='r7NavToggle';toggle.textContent='☰ Menú';toggle.setAttribute('aria-expanded','true');toggle.onclick=()=>{const collapsed=app.classList.toggle('r7Collapsed');toggle.setAttribute('aria-expanded',String(!collapsed));};header.append(toggle);const home=document.createElement('div');home.className='card r7Home';home.innerHTML='<h2>Inicio · UEBRA+</h2><p>Accesos rápidos a las tareas habituales.</p><div class="r7Quick"></div>';$('#hoy').prepend(home);const quick=home.querySelector('.r7Quick');for(const key of ['calificaciones','planificaciones','myLow','admin']){const target=tabs.querySelector(`[data-tab="${key}"]`);if(!target)continue;const b=document.createElement('button');b.type='button';b.textContent=target.textContent.trim();b.onclick=()=>{if(!target.classList.contains('hide'))target.click();};quick.append(b);const update=()=>b.hidden=target.classList.contains('hide');new MutationObserver(update).observe(target,{attributes:true,attributeFilter:['class']});update();}new MutationObserver(()=>{home.hidden=$('#attendance').classList.contains('hide')===false;}).observe($('#attendance'),{attributes:true,attributeFilter:['class']});}
 r7Navigation();
 (()=>{const app=$('#app'),tabs=app.querySelector('.tabs'),toggle=$('#r7NavToggle');const mq=matchMedia('(max-width:1099px)');const bar=document.createElement('div');bar.className='r7MobileBar';for(const [key,label,symbol] of [['hoy','Inicio','⌂'],['calificaciones','Notas','▥'],['planificaciones','Planes','▤']]){const target=tabs.querySelector(`[data-tab="${key}"]`);if(!target)continue;const b=document.createElement('button');b.type='button';b.innerHTML='<strong>'+symbol+'</strong>'+label;b.onclick=()=>target.click();const sync=()=>b.hidden=target.classList.contains('hide');new MutationObserver(sync).observe(target,{attributes:true,attributeFilter:['class']});sync();bar.append(b);}const more=document.createElement('button');more.type='button';more.innerHTML='<strong>☰</strong>Menú';more.onclick=()=>toggle.click();bar.append(more);app.append(bar);toggle.onclick=()=>{if(mq.matches){const open=app.classList.toggle('r7MobileOpen');toggle.setAttribute('aria-expanded',String(open));}else{const collapsed=app.classList.toggle('r7Collapsed');toggle.setAttribute('aria-expanded',String(!collapsed));}};tabs.addEventListener('click',e=>{if(e.target.closest('.tab')&&mq.matches){app.classList.remove('r7MobileOpen');toggle.setAttribute('aria-expanded','false');}});})();
-</script><script src="./gestion-docentes.js"></script><script src="./rubrica-mejorada.js"></script><script src="./actividad-docentes.js"></script><script src="./v51.js"></script><script src="./v52.js?v=60r2"></script><script src="./v55.js"></script><script src="./v57.js?v=60r5"></script><script src="./v59.js?v=60r2"></script><script src="./v60.js?v=720"></script><script src="./v60-r8-report.js?v=2"></script><script src="./v60-r9.js?v=68-2-1"></script><script src="./v62-nap.js"></script><script src="./v63-entrega.js"></script><script src="./v631-actas.js"></script><script src="./v65.js?v=65.7"></script><script src="./connect.js?v=66"></script><script src="./v68.js?v=68-2-1"></script><script src="./magic-seasons.js?v=2.0"></script><script src="./v69.js?v=692"></script><script src="./v70-calculo.js?v=701"></script><script src="./v70.js?v=720"></script><script src="./v71-datasync.js?v=711"></script><script src="./v72.js?v=732"></script><script src="./v721-insumos.js?v=721"></script></body></html>
+</script><script src="./gestion-docentes.js"></script><script src="./rubrica-mejorada.js"></script><script src="./actividad-docentes.js"></script><script src="./v51.js"></script><script src="./v52.js?v=60r2"></script><script src="./v55.js"></script><script src="./v57.js?v=60r5"></script><script src="./v59.js?v=7323"></script><script src="./v60.js?v=720"></script><script src="./v60-r8-report.js?v=2"></script><script src="./v60-r9.js?v=68-2-1"></script><script src="./v62-nap.js"></script><script src="./v63-entrega.js"></script><script src="./v631-actas.js"></script><script src="./v65.js?v=65.7"></script><script src="./connect.js?v=66"></script><script src="./v68.js?v=68-2-1"></script><script src="./magic-seasons.js?v=2.0"></script><script src="./v69.js?v=692"></script><script src="./v70-calculo.js?v=701"></script><script src="./v70.js?v=720"></script><script src="./v71-datasync.js?v=711"></script><script src="./v72.js?v=7323"></script><script src="./v721-insumos.js?v=721"></script></body></html>

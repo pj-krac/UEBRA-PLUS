@@ -39,6 +39,11 @@ const V732=(()=>{
  function effective(item,o,imp){
   try{
    const c=E.cents(o);if(c===null)return null;if(!imp)return c/100;
+   const extra=E.cents(imp.nota_evaluacion_mejora);if(extra===null||extra<100)return null;
+   if(c>=900||(item._v732Kind==='S'&&(c===0||c===700)))return c/100;
+   const needed=c<700?'CON_REFUERZO':'DIRECTA';
+   if(imp.modalidad&&imp.modalidad!==needed)return null;
+   if(c<700){const ref=E.cents(imp.nota_trabajo_refuerzo);if(ref===null||ref<100)return null;}
    if(item._v732Kind==='S')return E.improvementSum(o,imp.nota_evaluacion_mejora).value;
    const val=E.improvementForm(o,imp.nota_evaluacion_mejora);
    return val===null?null:c<700?Math.max(c/100,Math.min(val,7)):c>=900?c/100:val;
@@ -48,8 +53,9 @@ const V732=(()=>{
  function breakdown(r){
   const c=r._v732Component;if(!c)return null;
   if(c.nap)return '<span class="project-metrics">NAP · '+fmtGrade(c.total)+'</span>';
-  if(c.nivel==='ELEMENTAL')return '<span class="project-metrics"><b>P1:</b> '+fmtGrade(c.p1)+' · <b>P2:</b> '+fmtGrade(c.p2)+' · <b>P3:</b> '+fmtGrade(c.p3)+' · <b>Trimestre:</b> '+fmtGrade(c.total)+(c.equivalencia?' ('+esc(c.equivalencia)+')':'')+'</span>';
-  return '<span class="project-metrics"><b>Formativa 70 %:</b> '+fmtGrade(c.formativa)+' · aporta '+fmtGrade(c.ponderado_f)+' /7 · <b>Sumativa 30 %:</b> '+fmtGrade(c.sumativa)+' · aporta '+fmtGrade(c.ponderado_s)+' /3 · <b>Trimestre:</b> '+fmtGrade(c.total)+'</span>';
+  const ajuste=c.ajuste_minimo?' · Promedio bruto: '+fmtGrade(c.total_bruto)+' (mínimo final 1,00)':'';
+  if(c.nivel==='ELEMENTAL')return '<span class="project-metrics"><b>P1:</b> '+fmtGrade(c.p1)+' · <b>P2:</b> '+fmtGrade(c.p2)+' · <b>P3:</b> '+fmtGrade(c.p3)+' · <b>Trimestre:</b> '+fmtGrade(c.total)+(c.equivalencia?' ('+esc(c.equivalencia)+')':'')+ajuste+'</span>';
+  return '<span class="project-metrics"><b>Formativa 70 %:</b> '+fmtGrade(c.formativa)+' · aporta '+fmtGrade(c.ponderado_f)+' /7 · <b>Sumativa 30 %:</b> '+fmtGrade(c.sumativa)+' · aporta '+fmtGrade(c.ponderado_s)+' /3 · <b>Trimestre:</b> '+fmtGrade(c.total)+ajuste+'</span>';
  }
  async function exportMap(a,t){return new Map((await rpc('v732_item_effectives',scope(a,t))).map(x=>[x.id,x.efectiva]))}
  function headers(t,m){if(!m?.activo||m.nivel!=='ELEMENTAL')return ['T'+t+' formativa /10','T'+t+' aporte 70 % /7','T'+t+' sumativa /10','T'+t+' aporte 30 % /3','T'+t+' total /10'];return ['T'+t+' P1 /10','T'+t+' P2 /10','T'+t+' P3 /10','T'+t+' equivalencia','T'+t+' total /10']}
@@ -58,8 +64,8 @@ const V732=(()=>{
   await V731.openAdmin();if(!r7Admin())return;
   const parent=document.querySelector('#v73Admin');if(!parent)return;
   const root=dom('section',undefined,null,'v731-admin');parent.insertBefore(root,parent.children[3]||null);
-  dom('h3','Activación del motor cuantitativo V73.2',root);
-  dom('p','Solo T2/T3. Primero apruebe calendario y confirme insumos. Active por curso tras validación de pruebas y acta institucional. T1 queda fuera de esta configuración.',root,'v73-warn');
+  dom('h3','Activación del motor cuantitativo V73.2 R3',root);
+  dom('p','Solo T2/T3. Primero apruebe calendario y confirme insumos. Active por curso tras validación de pruebas y acta institucional. T1 queda fuera de esta configuración. Aportes 0–10; valoración final completa 1–10.',root,'v73-warn');
   const form=dom('div',undefined,root,'v731-fields'),l=dom('label','Trimestre',form),t=dom('select',undefined,l);
   for(const n of [2,3]){const o=dom('option','Trimestre '+n,t);o.value=n}
   const aLabel=dom('label','Referencia del acta de activación',form),act=dom('input',undefined,aLabel);act.type='text';act.maxLength=200;
@@ -73,6 +79,7 @@ const V732=(()=>{
     for(const row of rows){const box=dom('div',undefined,grid,'v73-period');dom('strong',row.nombre+' · '+row.jornada,box);
      dom('p',row.activo?'Motor nuevo activo':row.cerrado?'Trimestre cerrado':'Motor histórico',box,row.activo?'v73-good':'muted');
      dom('small','Insumos: '+row.insumos+' · por clasificar: '+row.pendientes+' · notas fuera de escala: '+(Number(row.notas_fuera_escala)+Number(row.proyectos_fuera_escala))+' · mejoras previas: '+row.mejoras_existentes,box);
+     dom('small','Aportes registrados menores a 1,00: '+(Number(row.notas_bajas||0)+Number(row.proyectos_bajos||0))+' (se conservan y computan)',box,'muted');
      if(!row.calendario_aprobado){dom('small','Calendario pendiente de aprobación',box,'v73-warn');continue}
      if(row.cerrado)continue;
      if(row.pendientes>0){const b=dom('button','Confirmar P1 validado',box);b.type='button';b.onclick=async()=>{if(!live()||term!==Number(t.value)||!confirm('¿Verificó las fechas reales de P1 de este curso? Solo se confirmarán insumos de P1 sin clasificación. No se modifican calificaciones.'))return;b.disabled=true;try{const r=await rpc('v732_confirm_p1',{p_course_id:row.course_id,p_trimestre:term});toast(r.confirmados+' insumos P1 confirmados');await run()}catch(e){toast(e.message,true)}finally{if(b.isConnected)b.disabled=false}}}

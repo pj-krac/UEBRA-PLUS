@@ -26,7 +26,7 @@ const V731=(()=>{
    for(const [i,p,k] of [[0,1,'F'],[1,2,'F'],[2,3,'F'],[3,3,'S']])if(!inputs[i].disabled)for(const score of list(inputs[i].value))e.push({id:''+(++n),partial:p,kind:k,score});
    const r=E.evaluate(level.value,e,inputs[4].value);
    const g=dom('div',undefined,status,'v73-period-grid');
-   for(const [n,v] of [['P1',r.p1],['P2',r.p2],['P3',r.p3],...(level.value==='NUMERIC'?[['Formativa · 70 %',r.ponderadoF],['Sumativa · 30 %',r.ponderadoS]]:[]),['Trimestre simulado',r.total]]){const c=dom('div',undefined,g,'v73-period');dom('small',n,c);dom('strong',E.fmt(v),c)}
+   for(const [n,v] of [['P1',r.p1],['P2',r.p2],['P3',r.p3],...(level.value==='NUMERIC'?[['Formativa · 70 %',r.ponderadoF],['Sumativa · 30 %',r.ponderadoS]]:[]),['Promedio calculado',r.totalBruto],['Trimestre simulado',r.total]]){const c=dom('div',undefined,g,'v73-period');dom('small',n,c);dom('strong',E.fmt(v),c)}
    if(r.equivalencia)dom('p','Equivalencia Elemental: '+r.equivalencia,status,'v73-good');
    dom('p',r.issues.length?'Pendiente: '+r.issues.join(' · '):'Simulación completa. No equivale a una calificación oficial.',status,r.issues.length?'v73-warn':'v73-good');
   }catch(e){dom('p',e.message,status,'v73-warn')}}
@@ -55,7 +55,7 @@ const V731=(()=>{
   await V73Transition.adminPanel();
   const host=document.querySelector('#v73Admin');if(!host)return;
   const root=dom('div',undefined,null,'v731-admin');host.insertBefore(root,host.children[3]||null);
-  dom('h3','V73.2 · Clasificación y calendario',root);
+  dom('h3','V73.2 R3 · Clasificación y calendario',root);
   dom('p','Las clasificaciones se guardan por separado. El motor nuevo solo se utiliza en los cursos y trimestres habilitados expresamente.',root,'v73-warn');
   const status=dom('div',undefined,root),reload=btn(root,'Recargar configuración');
   const owner=profile.id,live=()=>root.isConnected&&profile?.id===owner&&r7Admin();
@@ -77,7 +77,7 @@ const V731=(()=>{
   const active=items.filter(i=>i.activo===true&&Number(i.trimestre)===t),cards=[...box.querySelectorAll(':scope > .grade-item')],byId=itemMap(active);
   if(cards.length!==active.length||cards.some(c=>!byId.has(c.querySelector('[data-grade-edit]')?.dataset.gradeEdit)))return;
   const root=dom('section',undefined,null,'card v73-transition v731-teacher');box.prepend(root);
-  dom('span','V73.2 · MIEE 082-A',root,'v73-eyebrow');
+  dom('span','V73.2 R3 · MIEE 082-A',root,'v73-eyebrow');
   dom('h3','T'+t+' · Organización por parciales',root);
   dom('p',level==='ELEMENTAL'?'Elemental · P1 y P2 formativos; P3 formativo y sumativo.':'Media, Superior y BGU · P1/P2 formativos; P3 sumativo.',root);
   const state=dom('p','Consultando calendario y clasificación…',root,'v73-warn');state.setAttribute('role','status');
