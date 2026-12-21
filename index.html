@@ -3261,26 +3261,30 @@ async function loadFamilyAdminPage(){
  let rows=r.data||[];familyAdminTotal=rows.length?Number(rows[0].total_rows||0):0;
  let from=familyAdminTotal?familyAdminPage*familyAdminPageSize+1:0,to=Math.min((familyAdminPage+1)*familyAdminPageSize,familyAdminTotal);
  if($('#faCount'))$('#faCount').textContent=`${familyAdminTotal} resultado${familyAdminTotal===1?'':'s'} · ${from}-${to}`;
- box.innerHTML=`<div class="tablewrap"><table class="report-table"><thead><tr><th>Representante</th><th>Curso / jornada</th><th>Contraseña</th><th>Accesos</th><th>Push</th><th>Acción</th></tr></thead><tbody>${rows.map(x=>`<tr><td><b>${esc(x.nombres||'')}</b><div class="muted tiny">${esc(x.documento||'Sin documento')}</div>${x.activo?'':'<div class="danger tiny">Inactivo</div>'}</td><td>${esc(x.cursos||'Sin curso')}<div class="muted tiny">${esc(x.jornadas||'')}</div><div class="muted tiny">${Number(x.representados||0)} representado(s)</div></td><td>${x.must_change_password?'<span class="pill">Cambio pendiente</span>':'<span class="pill">Cambiada</span>'}</td><td><div class="tiny"><b>Primero:</b> ${esc(familyAdminDate(x.first_login_at))}</div><div class="tiny" style="margin-top:4px"><b>Último:</b> ${esc(familyAdminDate(x.last_login_at))}</div></td><td>${Number(x.push_devices||0)} dispositivo(s)</td><td><button data-fa-reset="${x.family_member_id}" data-fa-name="${esc(x.nombres||'')}">Restablecer contraseña</button></td></tr>`).join('')}</tbody></table></div>${rows.length?'':'<p class="muted">No hay representantes para estos filtros.</p>'}<div class="row" style="margin-top:12px"><button id="faPrev" ${familyAdminPage<=0?'disabled':''}>← Anterior</button><span class="grow muted" style="text-align:center">Página ${familyAdminPage+1} de ${Math.max(1,Math.ceil(familyAdminTotal/familyAdminPageSize))}</span><button id="faNext" ${(familyAdminPage+1)*familyAdminPageSize>=familyAdminTotal?'disabled':''}>Siguiente →</button></div>`;
+ box.innerHTML=`<div class="tablewrap"><table class="report-table"><thead><tr><th>Representante</th><th>Curso / jornada</th><th>Contraseña</th><th>Accesos</th><th>Push</th><th>Acción</th></tr></thead><tbody>${rows.map(x=>`<tr><td><b>${esc(x.nombres||'')}</b><div class="muted tiny">${esc(x.documento||'Sin documento')}</div>${x.activo?'':'<div class="danger tiny">Inactivo</div>'}</td><td>${esc(x.cursos||'Sin curso')}<div class="muted tiny">${esc(x.jornadas||'')}</div><div class="muted tiny">${Number(x.representados||0)} representado(s)</div></td><td>${x.must_change_password?'<span class="pill">Cambio pendiente</span>':'<span class="pill">Cambiada</span>'}</td><td><div class="tiny"><b>Primero:</b> ${esc(familyAdminDate(x.first_login_at))}</div><div class="tiny" style="margin-top:4px"><b>Último:</b> ${esc(familyAdminDate(x.last_login_at))}</div></td><td>${Number(x.push_devices||0)} dispositivo(s)</td><td><button data-fa-reset="${x.family_member_id}" data-fa-name="${esc(x.nombres||'')}">Emitir código de recuperación</button></td></tr>`).join('')}</tbody></table></div>${rows.length?'':'<p class="muted">No hay representantes para estos filtros.</p>'}<div class="row" style="margin-top:12px"><button id="faPrev" ${familyAdminPage<=0?'disabled':''}>← Anterior</button><span class="grow muted" style="text-align:center">Página ${familyAdminPage+1} de ${Math.max(1,Math.ceil(familyAdminTotal/familyAdminPageSize))}</span><button id="faNext" ${(familyAdminPage+1)*familyAdminPageSize>=familyAdminTotal?'disabled':''}>Siguiente →</button></div>`;
  $$('[data-fa-reset]').forEach(b=>b.onclick=()=>resetFamilyPassword(b.dataset.faReset,b.dataset.faName,b));
  if($('#faPrev'))$('#faPrev').onclick=()=>{if(familyAdminPage>0){familyAdminPage--;loadFamilyAdminPage()}};
  if($('#faNext'))$('#faNext').onclick=()=>{if((familyAdminPage+1)*familyAdminPageSize<familyAdminTotal){familyAdminPage++;loadFamilyAdminPage()}};
 }
 async function resetFamilyPassword(familyMemberId,name,btn){
  if(!familyMemberId)return;
- if(!confirm(`¿Restablecer la contraseña de ${name}?\n\nSe generará una contraseña temporal y el representante deberá cambiarla en su próximo acceso.`))return;
- btn.disabled=true;let old=btn.textContent;btn.textContent='Restableciendo…';
- let {data,error}=await sb.functions.invoke('admin-reset-family-password',{body:{family_member_id:familyMemberId}});
- btn.disabled=false;btn.textContent=old;
- if(error||!data?.ok){toast('No se pudo restablecer: '+(data?.error||error?.message||'Error desconocido'),true);return}
- let temp=String(data.temporary_password||data.temporaryPassword||'');
- if(!temp){toast('La contraseña fue restablecida, pero la respuesta no incluyó la clave temporal.',true);await loadFamilyAdminPage();await loadFamilyAdminSummary();return}
- let box=$('#faTempPassword');
- if(box)box.innerHTML=`<div class="card"><h3>🔐 Contraseña temporal</h3><p><b>${esc(name)}</b></p><p class="muted">Esta contraseña se muestra una sola vez aquí. Entrégala al representante por un medio seguro. No queda almacenada en el panel.</p><div class="row"><input id="faTempValue" class="obs grow" style="margin:0" readonly value="${esc(temp)}"><button id="faCopyTemp">Copiar</button><button id="faCloseTemp">Cerrar</button></div></div>`;
- if($('#faCopyTemp'))$('#faCopyTemp').onclick=async()=>{try{await navigator.clipboard.writeText(temp);toast('Contraseña temporal copiada.')}catch{toast('No se pudo copiar automáticamente.',true)}};
- if($('#faCloseTemp'))$('#faCloseTemp').onclick=()=>{temp='';if(box)box.innerHTML=''};
- toast('✓ Contraseña restablecida.');
- await Promise.all([loadFamilyAdminPage(),loadFamilyAdminSummary()]);
+ if(!confirm(`¿Emitir un código de recuperación para ${name}?\n\nConfirma primero la identidad del representante por un medio institucional autorizado. El código dura 15 minutos y solo se usa una vez. No cambia su contraseña hasta que lo utilice.`))return;
+ const box=$('#faTempPassword');
+ if(box)box.innerHTML='';
+ btn.disabled=true;const old=btn.textContent;btn.textContent='Emitiendo…';
+ try{
+  const {data,error}=await sb.functions.invoke('admin-issue-family-recovery',{body:{family_member_id:familyMemberId}});
+  if(error||!data?.ok||!/^\d{6}$/.test(String(data.recovery_code||''))){toast(data?.error||'No fue posible emitir el código.',true);return}
+  let code=String(data.recovery_code);
+  if(!box)return;
+  box.innerHTML=`<div class="card" style="border:1px solid #c4a35b"><h3>Recuperación de acceso</h3><p><b>${esc(name)}</b></p><p class="muted">Entrega este código de forma privada al representante cuya identidad verificaste. Válido durante 15 minutos, máximo cinco intentos. No es una contraseña.</p><div class="row"><input id="faTempValue" class="obs grow" aria-label="Código de recuperación" style="margin:0;font-size:24px;letter-spacing:.18em;font-weight:700" readonly value="${esc(code)}"><button id="faCopyTemp">Copiar código</button><button id="faCloseTemp">Cerrar</button></div></div>`;
+  const issuedInput=$('#faTempValue'); const close=()=>{code='';if(box.contains(issuedInput))box.innerHTML=''};
+  const expire=setTimeout(close,15*60*1000);
+  $('#faCopyTemp').onclick=async()=>{if(!code)return;try{await navigator.clipboard.writeText(code);toast('Código copiado.')}catch{toast('No fue posible copiar.',true)}};
+  $('#faCloseTemp').onclick=()=>{clearTimeout(expire);close()};
+  toast('Código de recuperación emitido.');
+ }catch{toast('No fue posible emitir el código.',true)}
+ finally{btn.disabled=false;btn.textContent=old}
 }
 
 
