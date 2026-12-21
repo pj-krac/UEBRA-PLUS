@@ -1,4 +1,4 @@
-/* V71.1 — lectura local de Excel; cambios únicamente mediante RPC administrativa. */
+/* Data Sync PRO 71.2 — lectura de correo como hipervínculo, sin cambiar RPC ni permisos. */
 (()=>{
 'use strict';
 const labels={
@@ -14,12 +14,23 @@ const groups=[
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase().replace(/\s+/g,' ');
 const headerCheck={2:'ESTUDIANTE',3:'CEDULA EST.',21:'APELLIDOS Y NOMBRES (REPRESENTANTE)',22:'CEDULA REPRE',23:'PARENTESCO',24:'PROFESION',25:'TEL. DOMICILIO',26:'TEL. TRABAJO',27:'TEL. CELULAR',28:'TEL. EMERGENCIA',29:'E-MAIL'};
 const isCourse=name=>/^(INICIAL I{1,2}|(?:PRIMERO|SEGUNDO|TERCERO|CUARTO|QUINTO|SEXTO|SEPTIMO|OCTAVO|NOVENO|DECIMO) EGB|(?:PRIMERO|SEGUNDO|TERCERO) BGU)_[MV]$/.test(name);
-function cellText(cell){
+function cellText(cell,allowMailLink=false){
  const v=cell.value;
  if(v==null)return {text:'',bad:false};
  if(typeof v==='string')return {text:v.trim(),bad:false};
  if(typeof v==='number'&&Number.isSafeInteger(v)&&v>=0)return {text:String(v),numeric:true,bad:false};
- return {text:'',bad:true}; // No aceptar fórmulas, fechas, enlaces ni valores de error como identificación.
+ // Excel almacena correos como objetos de hipervínculo. Solo leer el texto de
+ // la columna E-MAIL; no abrir enlaces ni aceptar destinos discordantes.
+ if(allowMailLink&&v&&typeof v==='object'&&typeof v.text==='string'&&typeof v.hyperlink==='string'&&/^mailto:/i.test(v.hyperlink)){
+  const display=v.text.trim();
+  try{
+   const target=decodeURIComponent(v.hyperlink.slice(7)).trim();
+   if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(display)&&display.toLowerCase()===target.toLowerCase()){
+    return {text:display,bad:false};
+   }
+  }catch{}
+ }
+ return {text:'',bad:true}; // Fórmulas, fechas, errores y otros enlaces se revisan manualmente.
 }
 function parseWorkbook(wb,active){
  const rows=[],skipped=[],courses=new Set();
@@ -38,7 +49,7 @@ function parseWorkbook(wb,active){
    const datos={};let bad=!!(name.bad||d.bad||rep.bad||!name.text||!d.text||!rep.text||(d.numeric&&d.text.length!==10)||(rep.numeric&&rep.text.length!==10));
    for(const [id,_,cols] of groups){
     for(const [col,key] of cols){
-     const v=cellText(row.getCell(col));
+     const v=cellText(row.getCell(col),col===29);
      if(active.has(id)&&v.bad)bad=true;
      if(active.has(id)&&v.numeric&&col===27)bad=true; // No adivinar ceros iniciales de teléfonos.
      if(active.has(id)&&v.text)datos[key]=v.text;
@@ -56,7 +67,7 @@ function open(){
  if(!r7Admin())return;
  const owner=profile.id,host=$('#adminBody'),admin=$('#admin');
  host.innerHTML=`<section id="v71Sync" class="v71-panel">
- <div class="v71-hero"><div><p>SECRETARÍA · 2026-2027</p><h2>Data Sync PRO</h2><span>Compare el Excel corregido con la ficha y la cuenta familiar antes de guardar.</span></div><div class="v71-hero-icon" aria-hidden="true">↻</div></div>
+ <div class="v71-hero"><div><p>SECRETARÍA · 2026-2027</p><h2>Data Sync PRO 71.2</h2><span>Compare el Excel corregido con la ficha y la cuenta familiar antes de guardar.</span></div><div class="v71-hero-icon" aria-hidden="true">↻</div></div>
  <div class="v71-card"><h3>Archivo y alcance</h3><label class="v71-upload">Archivo de matrícula (.xlsx)<input type="file" id="v71File" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
  <div class="v71-options">${groups.map(([id,name])=>`<label><input type="checkbox" data-gr="${id}" checked> ${esc(name)}</label>`).join('')}</div>
  <p class="v71-note">No modifica documentos, cursos, estados, permisos de acceso, contraseñas, notas, asistencias ni fichas familiares ya enviadas.</p>
@@ -67,7 +78,7 @@ function open(){
  let raw=[],report=[],selected=new Set(),page=0,seq=0,busy=false,skip=[],courseNames=[],destroy=false;
  const text=(v)=>esc(v===null||v===undefined||v===''?'—':String(v));
  const msg=(s,error=false)=>{if(valid()){el('v71Msg').textContent=s;el('v71Msg').className=error?'v71-error':'';}};
- const setBusy=(v)=>{busy=v;for(const id of ['v71Compare','v71Clear','v71History','v71File'])el(id).disabled=v;root.querySelectorAll('[data-gr]').forEach(x=>x.disabled=v);const a=el('v71Apply');if(a)a.disabled=v||!selected.size||!el('v71Confirm')?.checked;};
+ const setBusy=(v)=>{busy=v;for(const id of ['v71Compare','v71Clear','v71History','v71File'])el(id).disabled=v;root.querySelectorAll('[data-gr]').forEach(x=>x.disabled=v);const a=el('v71Apply');if(a)a.disabled=v||!selected.size||!el('v71Confirm')?.checked;const pick=el('v71Select');if(pick)pick.disabled=v||!filtered().some(r=>r.status==='CAMBIO');};
  function clear(clearFile=false){
   seq++;raw=[];report=[];selected.clear();skip=[];courseNames=[];page=0;el('v71Results').replaceChildren();el('v71HistoryBox').replaceChildren();if(clearFile)el('v71File').value='';msg('');
  }
@@ -105,8 +116,13 @@ function open(){
  function mount(){
   const count=s=>report.filter(r=>r.status===s).length;
   const courseOpts=[...new Set(report.map(x=>x.curso))];
+  const reviewCounts=new Map();
+  for(const r of report.filter(r=>r.status==='REVISAR')){
+   const label=r.motivo||'Revisión pendiente';reviewCounts.set(label,(reviewCounts.get(label)||0)+1);
+  }
+  const reviewSummary=reviewCounts.size?`<details style="margin:8px 0 18px"><summary>Motivos de revisión (${count('REVISAR')})</summary><ul>${[...reviewCounts].sort((a,b)=>b[1]-a[1]).map(([label,n])=>`<li>${text(label)}: <b>${n}</b></li>`).join('')}</ul></details>`:'';
   el('v71Results').innerHTML=`<div class="v71-stats"><div><b>${report.length}</b><span>Registros</span></div><div><b>${count('CAMBIO')}</b><span>Con cambios</span></div><div><b>${count('IGUAL')}</b><span>Sin cambios</span></div><div class="v71-review"><b>${count('REVISAR')}</b><span>Revisión manual</span></div></div>
-  <div class="v71-card"><h3>Comparación de datos</h3><p class="v71-note">${courseNames.length} hojas reconocidas. Los cursos y estudiantes ausentes del Excel se conservan. ${skip.length?'Hojas omitidas: '+esc(skip.join(', '))+'.':''}</p>
+  <div class="v71-card"><h3>Comparación de datos</h3>${reviewSummary}${count('CAMBIO')===0?'<p class="v71-note"><strong>No hay cambios autorizados para seleccionar.</strong> Los casos en revisión no se aplican automáticamente.</p>':''}<p class="v71-note">${courseNames.length} hojas reconocidas. Los cursos y estudiantes ausentes del Excel se conservan. ${skip.length?'Hojas omitidas: '+esc(skip.join(', '))+'.':''}</p>
   <div class="v71-filters"><label>Estado<select id="v71Status"><option value="CAMBIO">Con cambios</option><option value="REVISAR">Revisión manual</option><option value="IGUAL">Sin cambios</option><option value="">Todos</option></select></label><label>Grado y jornada<select id="v71Course"><option value="">Todos</option>${courseOpts.map(x=>`<option value="${text(x)}">${text(x)}</option>`).join('')}</select></label><label>Buscar estudiante<input type="search" id="v71Search" placeholder="Nombre"></label></div>
   <div class="v71-actions"><button type="button" id="v71Select">Seleccionar cambios filtrados</button><button type="button" id="v71Unselect">Quitar selección</button><strong id="v71Selected"></strong></div><div id="v71Rows"></div>
   <div class="v71-actions"><button type="button" id="v71Prev">Anterior</button><span id="v71Page"></span><button type="button" id="v71Next">Siguiente</button></div>
@@ -131,6 +147,7 @@ function open(){
  function draw(){
   const items=filtered(),size=25,last=Math.max(0,Math.ceil(items.length/size)-1);page=Math.max(0,Math.min(page,last));
   el('v71Prev').disabled=page===0;el('v71Next').disabled=page===last;
+  el('v71Select').disabled=busy||!items.some(r=>r.status==='CAMBIO');
   el('v71Page').textContent=items.length?('Página '+(page+1)+' de '+(last+1)+' · '+items.length+' registros'):'Sin resultados';
   el('v71Rows').innerHTML=items.slice(page*size,(page+1)*size).map(r=>{
    const changes=Object.entries(r.cambios||{});const state={CAMBIO:'Cambios',IGUAL:'Sin cambios',REVISAR:'Revisar'}[r.status]||'Revisar';
@@ -168,5 +185,4 @@ const grid=document.querySelector('#admin .admin-grid');
 if(grid&&!grid.querySelector('[data-admin="datasync"]')){
  const button=document.createElement('button');button.type='button';button.dataset.admin='datasync';button.className='v71-entry';button.innerHTML='<span aria-hidden="true">↻</span> Data Sync PRO';button.onclick=open;grid.appendChild(button);
 }
-const release=document.querySelector('#app .v60-release');if(release)release.textContent='V71.1 · DATA SYNC';
 })();
