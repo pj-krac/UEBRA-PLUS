@@ -132,6 +132,29 @@ function progress(done,total,label){
  return '<div class="v72-progress"><div><strong>'+done+' / '+total+'</strong> '+esc(label)+'</div><progress max="100" value="'+pct+'"></progress><small>'+(total?pct+' %':'Sin registros esperados')+'</small></div>';
 }
 const teacherNames=(s,pred)=>[...new Set(s.filter(x=>x.teachers?.activo===true&&pred(gradeSubjectKey(x.asignatura))).map(x=>x.teachers.nombre))].sort((a,b)=>a.localeCompare(b,'es')).join(' / ')||'Sin asignación visible';
+// V73.2 R5: consultar exclusivamente el motor oficial por asignación y período.
+// No recalcular ni sustituir calificaciones pendientes con cero.
+async function readWatchMiee(c,item,t,roster,d,gm,ok){
+ if(t===1)return null;
+ if(typeof V732==='undefined')throw Error('No se pudo verificar el motor MIEE. Actualiza UEBRA+.');
+ const a={course_id:c.id,asignatura:item.name},mode=await V732.load(a,t);assertLive(ok);
+ if(!mode.activo)return null;
+ if(!['ELEMENTAL','NUMERIC'].includes(mode.nivel))throw Error('Subnivel MIEE no reconocido.');
+ const [rr,cl]=await Promise.all([V732.roster(a,t),sb.rpc('v731_item_list',{p_course_id:c.id,p_asignatura:item.name,p_trimestre:t})]);assertLive(ok);
+ const clas=check(cl,'No se pudo consultar la clasificación');
+ if(!Array.isArray(rr)||!Array.isArray(clas?.items))throw Error('Respuesta MIEE incompleta');
+ const cm=new Map(rr.map(x=>[x.student_id,x])),classes=new Map(clas.items.map(x=>[x.id,x]));
+ if(cm.size!==rr.length||cm.size!==roster.length||roster.some(st=>!cm.has(st.id)))throw Error('La nómina MIEE cambió. Actualiza el seguimiento.');
+ const headers=['Estudiante',...d.items.map(i=>{
+  const c=classes.get(i.id),valid=c?.revision>0&&c.fecha_confirmada===i.fecha&&Number(c.parcial)>=1&&Number(c.parcial)<=3&&['F','S'].includes(c.naturaleza);
+  return (valid?'P'+c.parcial+' · '+(c.naturaleza==='F'?'Formativa':'Sumativa')+' · ':'Por clasificar · ')+i.nombre+' · '+(i.fecha||'')+' (definitiva)';
+ })];
+ const elemental=mode.nivel==='ELEMENTAL';
+ headers.push('Parcial 1','Parcial 2',elemental?'Parcial 3':'Parcial 3 · Sumativa',...(elemental?['Equivalencia']:['Formativa P1 + P2','Aporte 70 %','Aporte 30 %']),'Trimestral');
+ const vals=roster.map(st=>{const x=cm.get(st.id);return [st.nombre,...d.items.map(i=>gm.get(st.id+'|'+i.id)?.efectiva??null),x.p1??null,x.p2??null,x.p3??null,...(elemental?[x.equivalencia??null]:[x.formativa??null,x.ponderado_f??null,x.ponderado_s??null]),x.total??null]});
+ const counters=['p1','p2','p3','total'].map((k,i)=>progress(roster.filter(st=>has(cm.get(st.id)[k])).length,roster.length,['P1 calculado','P2 calculado','P3 calculado','Trimestre calculado'][i])).join('');
+ return {headers,vals,counters,elemental};
+}
 function qualitativeTeacherNames(s,g){
  const n=Number(g.grupo);return teacherNames(s,k=>n<=3?(k==='TUTORIA'||k==='DOCENTE DE AULA'||k.startsWith('CURRICULO INTEGRADOR')||k.startsWith('AMBITOS DE APRENDIZAJE')):n<=6?(k==='ECA'||k==='EDUCACION CULTURAL Y ARTISTICA'):k==='EDUCACION FISICA');
 }
@@ -196,9 +219,14 @@ window.v72TeacherWatch=async function(){
         const cm=new Map(d.components.map(x=>[x.id,x])),gm=new Map(d.grades.map(x=>[x.student_id+'|'+x.grade_item_id,x]));
         if(roster.some(st=>!cm.has(st.id)))throw Error('La nómina cambió. Actualiza el seguimiento.');
         const inputCount=roster.reduce((sum,st)=>sum+d.items.filter(i=>has(gm.get(st.id+'|'+i.id)?.nota)).length,0),total=roster.length*d.items.length;
-        const headers=['Estudiante',...d.items.map(i=>i.nombre+' · '+(i.fecha||'')+' (definitiva)'),'Formativa',...(d.optional?[]:['Aporte propio','Sumativa']),'Trimestral'];
-        const vals=roster.map(st=>{const x=cm.get(st.id);return [st.nombre,...d.items.map(i=>{const g=gm.get(st.id+'|'+i.id);return g?.efectiva??g?.nota}),x.formativa,...(d.optional?[]:[x.aporte_propio,x.sumativa]),x.total]});
-        detail.innerHTML='<h3>'+esc(item.name)+' · T'+t+'</h3><div class="v72-actions">'+progress(inputCount,total,'insumos calificados')+(d.optional?'':progress(roster.filter(st=>has(cm.get(st.id)?.aporte_propio)).length,roster.length,'aportes propios registrados'))+'</div>'+table(headers,vals);
+        const miee=await readWatchMiee(c,item,t,roster,d,gm,ok);assertLive(ok);
+        if(miee){
+         detail.innerHTML='<h3>'+esc(item.name)+' · T'+t+'</h3><p class="muted">MIEE · '+(miee.elemental?'Elemental: promedio de tres parciales':'Media, Superior y BGU: formativa 70 % / sumativa 30 %')+' · Las valoraciones pendientes no se convierten en cero.</p><div class="v72-actions">'+progress(inputCount,total,'insumos calificados')+miee.counters+'</div>'+table(miee.headers,miee.vals);
+        }else{
+         const headers=['Estudiante',...d.items.map(i=>i.nombre+' · '+(i.fecha||'')+' (definitiva)'),'Formativa',...(d.optional?[]:['Aporte propio','Sumativa']),'Trimestral'];
+         const vals=roster.map(st=>{const x=cm.get(st.id);return [st.nombre,...d.items.map(i=>{const g=gm.get(st.id+'|'+i.id);return g?.efectiva??g?.nota}),x.formativa,...(d.optional?[]:[x.aporte_propio,x.sumativa]),x.total]});
+         detail.innerHTML='<h3>'+esc(item.name)+' · T'+t+'</h3><div class="v72-actions">'+progress(inputCount,total,'insumos calificados')+(d.optional?'':progress(roster.filter(st=>has(cm.get(st.id)?.aporte_propio)).length,roster.length,'aportes propios registrados'))+'</div>'+table(headers,vals);
+        }
        }
        if(ok())detail.scrollIntoView({block:'start',behavior:'smooth'});
       }catch(e){if(ok())detail.innerHTML='<p class="notice">'+esc(e.message)+'</p>'}
@@ -209,5 +237,5 @@ window.v72TeacherWatch=async function(){
   };
  }catch(e){if(live())root.textContent='No se pudieron consultar los cursos: '+e.message}
 };
-document.querySelector('.v60-release').textContent='V73.2 R3 · MIEE';
+document.querySelector('.v60-release').textContent='V73.2 R5 · MIEE';
 })();
