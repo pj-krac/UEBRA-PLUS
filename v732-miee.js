@@ -26,7 +26,9 @@ const V732=(()=>{
   const desc=host.closest('.card')?.querySelector('p');if(desc)desc.textContent='Seleccione la fecha real de la actividad. La naturaleza se determina por parcial. Las notas vacías permanecen pendientes.';
  }
  async function create(a,t,payload){
-  const m=mode(a,t),sel=document.querySelector('#v732Nature'),p=E.partial(payload.fecha,ps(m));
+  const m=mode(a,t),sel=document.querySelector('#v732Nature'),p=V737.selected(a,t,m);
+  V737.checkDate(a,t,m,payload.fecha);
+  if(E.partial(payload.fecha,ps(m))!==p)throw Error('Fecha fuera del parcial seleccionado.');
   if(!sel||!E.kindAllowed(m.nivel,p,sel.value))throw Error('Seleccione una fecha y naturaleza válidas');
   return rpc('v732_create_item',{...scope(a,t),p_tipo:payload.tipo,p_nombre:payload.nombre,p_descripcion:payload.descripcion,p_fecha:payload.fecha,p_parcial:p,p_naturaleza:sel.value});
  }
