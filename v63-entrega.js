@@ -1,5 +1,5 @@
 /* V63.5: Word local, sin escritura de datos académicos. */
-async function v63Download(cid,tr,button,status){
+async function v63Download(cid,tr,button,status,period='term'){
  const owner=profile?.id,valid=()=>owner&&profile?.id===owner&&button.isConnected;
  if(!cid||!valid())return;button.disabled=true;status.textContent='Consultando nómina…';
  try{
@@ -15,9 +15,12 @@ async function v63Download(cid,tr,button,status){
  const body=all(xml,'body')[0],ps=direct(body,'p'),tables=direct(body,'tbl');if(ps.length!==15||tables.length!==2)throw Error('Plantilla incompatible');
  function put(p,value,format=false,bold=false){const old=all(p,'r')[0],rp=old&&direct(old,'rPr')[0],run=make('r');const pr=rp?rp.cloneNode(true):make('rPr');if(format){for(const ch of [...pr.children])if(['rFonts','sz','szCs','color','b','bCs','i','iCs'].includes(ch.localName))ch.remove();const font=make('rFonts');for(const k of ['ascii','hAnsi','cs','eastAsia'])attr(font,k,'Century Gothic');pr.prepend(font);for(const [k,v] of [['b',bold?'1':'0'],['bCs',bold?'1':'0'],['color','000000'],['sz','20'],['szCs','20']]){const e=make(k);attr(e,'val',v);pr.append(e);}}run.append(pr);const t=make('t');t.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve');t.textContent=value;run.append(t);for(const ch of [...p.children])if(ch.localName!=='pPr')ch.remove();p.append(run);}
 
- const trimester=['','PRIMER','SEGUNDO','TERCER'][tr];if(!trimester)throw Error('Trimestre inválido');
+ const trimester=['','PRIMER','SEGUNDO','TERCER'][tr];if(!trimester||!['term','p1','p2','annual'].includes(period)||(tr===1&&period!=='term')||(period==='annual'&&tr!==3))throw Error('Período inválido');
+ const level=V731Engine.level(d.curso.nombre),combined=tr!==1&&period==='term'&&['QUAL','ELEMENTAL'].includes(level);
+ const heading=period==='annual'?'INFORME FINAL ANUAL':period==='p1'||period==='p2'?('PARCIAL '+period.slice(1)+' · '+trimester+' TRIMESTRE'):combined?'PARCIAL 3 E INFORME TRIMESTRAL · '+trimester+' TRIMESTRE':trimester+' TRIMESTRE';
+ const description=period==='annual'?'al informe final anual':period==='p1'||period==='p2'?('al parcial '+period.slice(1)+' del '+trimester.toLowerCase()+' trimestre'):combined?'al parcial 3 e informe trimestral del '+trimester.toLowerCase()+' trimestre':'al '+trimester.toLowerCase()+' trimestre';
  const fecha='__________ días del mes de __________ de ______';
- put(ps[1],trimester+' TRIMESTRE');put(ps[4],`En la ciudad de Cuenca, a los ${fecha}, previa convocatoria institucional, se procede a realizar la entrega de los informes de aprendizaje correspondientes al ${trimester.toLowerCase()} trimestre del año lectivo ${d.anio} a los padres de familia y/o representantes legales de los estudiantes.`,true);put(ps[8],`${d.curso.nombre} Jornada ${d.curso.jornada}`);
+ put(ps[1],heading);put(ps[4],`En la ciudad de Cuenca, a los ${fecha}, previa convocatoria institucional, se procede a realizar la entrega de los informes de aprendizaje correspondientes ${description} del año lectivo ${d.anio} a los padres de familia y/o representantes legales de los estudiantes.`,true);put(ps[8],`${d.curso.nombre} Jornada ${d.curso.jornada}`);
  put(ps[5],all(ps[5],'t').map(x=>x.textContent).join(''),true);put(ps[6],'Para constancia de lo actuado, el tutor registrará la asistencia a la reunión. Cada representante consignará la fecha efectiva de recepción del informe y su firma, incluso cuando lo retire posteriormente.',true);
  const table=tables[0],rows=direct(table,'tr'),sample=rows[1].cloneNode(true),head=rows[0];for(const row of rows.slice(1))row.remove();
  const tp=direct(table,'tblPr')[0];let layout=direct(tp,'tblLayout')[0];if(!layout){layout=make('tblLayout');tp.append(layout);}attr(layout,'type','fixed');const grid=direct(table,'tblGrid')[0],width=direct(grid,'gridCol').reduce((n,c)=>n+Number(c.getAttributeNS(W,'w')),0);const widths=[.239,.239,.159,.165,.198].map(x=>Math.round(width*x));widths[4]+=width-widths.reduce((a,b)=>a+b,0);grid.replaceChildren();for(const w of widths){const c=make('gridCol');attr(c,'w',w);grid.append(c);}
@@ -36,16 +39,22 @@ async function v63Download(cid,tr,button,status){
  // Eliminar párrafos vacíos sobrantes antes de la firma, conservar espacio de firma.
  for(const i of [10,12])if(ps[i]&&!all(ps[i],'drawing').length&&!all(ps[i],'br').length)ps[i].remove();
  zip.file('word/document.xml',new XMLSerializer().serializeToString(xml));const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});if(!valid())return;
- const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`ENTREGA_INFORMES_${d.curso.nombre}_${d.curso.jornada}_T${tr}.docx`.replace(/\s+/g,'_');document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);status.textContent=`Documento generado: ${d.estudiantes.length} estudiantes.${note} Representantes sin nombre disponible quedan en blanco.`;
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`ENTREGA_INFORMES_${d.curso.nombre}_${d.curso.jornada}_T${tr}${period==='term'?'':'_'+period.toUpperCase()}.docx`.replace(/\s+/g,'_');document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);status.textContent=`Documento generado: ${d.estudiantes.length} estudiantes.${note} Representantes sin nombre disponible quedan en blanco.`;
  }catch(e){if(valid())status.textContent='No se pudo generar: '+e.message;}finally{if(valid())button.disabled=false;}
 }
 function v63Mount(host,getCourse){
  if(!host||host.querySelector('#v63Entrega'))return;
  const card=document.createElement('div');card.id='v63Entrega';card.className='card';
- card.innerHTML='<h3>Registro de entrega-recepción de informes</h3><p class="muted">Documento Word con nómina activa y firma del tutor. La fecha se completa manualmente.</p><div class="report-filters"><label data-v63-course>Grado y jornada<select aria-label="Grado y jornada"></select></label><label>Trimestre<select data-v63-trim><option value="1">Primero</option><option value="2">Segundo</option><option value="3">Tercero</option></select></label></div><button class="primary" style="margin-top:12px" type="button">Descargar registro Word</button><p role="status" class="muted"></p>';
+ card.innerHTML='<h3>Registro de entrega-recepción de informes</h3><p class="muted">Documento Word con nómina activa y firma del tutor. La fecha se completa manualmente.</p><div class="report-filters"><label data-v63-course>Grado y jornada<select aria-label="Grado y jornada"></select></label><label>Trimestre<select data-v63-trim><option value="1">Primero</option><option value="2">Segundo</option><option value="3">Tercero</option></select></label><label>Tipo de informe<select data-v63-period></select></label></div><button class="primary" style="margin-top:12px" type="button">Descargar registro Word</button><p role="status" class="muted"></p>';
  host.append(card);const b=card.querySelector('button'),s=card.querySelector('[data-v63-trim]'),out=card.querySelector('[role=status]'),label=card.querySelector('[data-v63-course]'),cs=label.querySelector('select'),source=host.querySelector('#docCourse');
  if(source&&profile?.rol==='ADMIN'){
   for(const opt of source.options)cs.append(opt.cloneNode(true));cs.value=source.value;
  }else{const cid=getCourse();if(cid){const opt=new Option('Curso de tutoría seleccionado',cid);cs.append(opt);cs.value=cid;}label.hidden=true;}
- b.onclick=()=>{const cid=cs.value;if(!cid){out.textContent='Seleccione un grado y jornada en este registro.';return;}v63Download(cid,Number(s.value),b,out);};
+ const part=card.querySelector('[data-v63-period]');
+ function periods(){const selected=part.value,tr=Number(s.value),name=cs.selectedOptions[0]?.textContent?.split(' · ')[0]||'',level=V731Engine.level(name);
+ const list=tr===1?[['term','Informe trimestral histórico']]:[['p1','Parcial 1'],['p2','Parcial 2'],['term',['QUAL','ELEMENTAL'].includes(level)?'Parcial 3 e informe trimestral':'Informe trimestral'],...(tr===3?[['annual','Informe final anual']]:[])];
+ part.replaceChildren(...list.map(([v,l])=>new Option(l,v)));if(list.some(([v])=>v===selected))part.value=selected;
+ }
+ s.value=String(V73Transition.currentTerm(ecuadorDate()));s.onchange=cs.onchange=periods;periods();
+ b.onclick=async()=>{const cid=cs.value;if(!cid){out.textContent='Seleccione un grado y jornada en este registro.';return;}const tr=Number(s.value),p=part.value;cs.disabled=s.disabled=part.disabled=true;try{await v63Download(cid,tr,b,out,p)}finally{cs.disabled=s.disabled=part.disabled=false}};
 }
