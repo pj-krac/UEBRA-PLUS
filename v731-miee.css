@@ -9,3 +9,29 @@
 .v731-item-controls .v73-tag{align-self:center;margin:0}.v731-item-controls label{flex:1;max-width:240px}.v731-item-controls button{min-height:42px}
 .v731-result{margin:10px 0}.v731-teacher .v73-tools label{flex:1}
 @media(max-width:620px){.v731-teacher .v73-tools{display:block}.v731-item-controls{align-items:stretch}.v731-item-controls label,.v731-item-controls button{max-width:none;flex:1 1 100%}.v731-admin,.v731-manager,.v731-simulator{padding:10px}.v731-simulator button,.v731-manager button{width:100%;margin-right:0}}
+
+/* V73.2 R6 · Tarjetas de activación agrupadas en orden académico. */
+.v732-activation .v732-controls{align-items:end;grid-template-columns:repeat(3,minmax(0,1fr))}
+.v732-activation .v732-controls button{min-height:44px}
+.v732-reference{font-size:.9rem;margin:8px 0 12px;overflow-wrap:anywhere}
+.v732-totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 16px}
+.v732-totals .v73-period{padding:10px 14px}
+.v732-totals strong{font-size:1.45rem}
+.v732-grade-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,510px),1fr));gap:14px;align-items:start}
+.v732-grade{border:1px solid #cfdae4;border-radius:12px;padding:10px;background:var(--card,#fff);min-width:0}
+.v732-grade h4{font-size:1rem;font-weight:800;margin:0 0 8px;padding:0 0 8px;border-bottom:1px solid #d9e3ef;color:inherit}
+.v732-shifts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+.v732-course{padding:11px;gap:7px}
+.v732-course-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:5px}
+.v732-course-head strong{font-size:.91rem}
+.v732-state{display:inline-block;background:#eef1f4;color:#435466;font-size:.75rem;font-weight:700;padding:4px 7px;border-radius:6px;line-height:1.3}
+.v732-state-on{background:#e4f4e9;color:#185934}
+.v732-state-ready{background:#e3eef9;color:#124467}
+.v732-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 9px}
+.v732-metric{min-width:0;display:flex;flex-direction:column;gap:1px}
+.v732-metric small{font-size:.73rem;line-height:1.2}
+.v732-metric strong{font-size:1.03rem}
+.v732-metric-warn strong{color:#956000}
+.v732-course button{margin-top:auto;min-height:42px;width:100%;font-size:.87rem;white-space:normal}
+.v732-course .v73-warn{padding:6px 8px;font-size:.8rem}
+@media(max-width:620px){.v732-activation .v732-controls{grid-template-columns:1fr}.v732-totals{grid-template-columns:repeat(2,minmax(0,1fr))}.v732-grade-grid{grid-template-columns:1fr}.v732-shifts{grid-template-columns:1fr}.v732-grade{padding:8px}}
