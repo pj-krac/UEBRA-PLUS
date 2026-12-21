@@ -1,4 +1,4 @@
-/* UEBRA+ R8 · Informes de seguimiento; consultas exclusivamente. */
+/* UEBRA+ R9 · Informes de seguimiento; consultas exclusivamente. */
 const V738=(()=>{
  'use strict';
  const YEAR='2026-2027';
@@ -77,7 +77,7 @@ const V738=(()=>{
    '<h1>INFORME DE APRENDIZAJE</h1><div class="r8meta"><b>'+escape(title.toUpperCase())+'</b> · '+escape(names[model.t].toUpperCase())+' TRIMESTRE'+(date?'<br>'+escape(date):'')+'</div>'+
    '<div class="r8identity"><b>Estudiante:</b> '+escape(st.nombre)+'<br><b>Grado:</b> '+escape(c.nombre)+' &nbsp; <b>Jornada:</b> '+escape(c.jornada)+'</div>'+
    table(h,body)+(specials.length?'<h2>Valoraciones complementarias</h2>'+table(['Asignatura / componente','Valoración'],specials):'')+
-   '<h2>Evaluación comportamental</h2><div class="r8note">'+escape(meta.behavior|| (model.p==='term'?'Pendiente de registro':'Sin registro específico por parcial. Completar con la valoración validada.'))+'</div>'+
+   '<h2>Evaluación comportamental'+(combined?' · trimestre':'')+'</h2><div class="r8note">'+escape(meta.behavior|| (model.p==='term'?'Pendiente de registro trimestral':'Pendiente de validación en este parcial.'))+'</div>'+(combined?'<h2>Comportamiento · Parcial 3</h2><div class="r8note">'+escape(meta.behaviorP3||'Pendiente de validación en este parcial.')+'</div>':'')+
    '<h2>Recomendaciones para el aprendizaje y bienestar</h2><div class="r8note">'+escape(meta.recommendation||'Por completar por el tutor con la información validada.')+'</div>'+
    '<div class="r8sign"><span>DOCENTE TUTOR/A</span><span>MÁXIMA AUTORIDAD</span></div>'+
    '<div class="r8foot">UEBRA+ · '+escape(termTitle)+' · Informe institucional de seguimiento; no reemplaza el documento oficial del SIEE. '+(model.preview?'Consulta preliminar: '+escape(model.preview)+'. ':'')+'Las valoraciones pendientes no son cero. '+(model.p!=='term'?'Los componentes sin registro por parcial no se extrapolan desde el trimestre. ':'')+'Verificar antes de entregar.</div></article>';
@@ -116,7 +116,8 @@ const V738=(()=>{
    if(active.length&&active.length!==eligible.length)throw Error('Activación inconsistente. Revise la configuración del curso.');
    if(model.motor){model.calendar=active[0].state.calendario;
     const dateKey='p'+(p==='p1'?1:p==='p2'?2:3)+'_fin';
-    if(p!=='term'&&ecuadorDate()<=model.calendar[dateKey])model.preview='el parcial aún está en curso';
+    if(p!=='term'&&ecuadorDate()<model.calendar[dateKey.replace('_fin','_inicio')])model.preview='el parcial aún no ha iniciado';
+    else if(p!=='term'&&ecuadorDate()<=model.calendar[dateKey])model.preview='el parcial aún está en curso';
     for(const {a,key} of active){
      progress('Consultando '+a.asignatura+'…');
      const rr=await rpc('v732_roster',{...all(),p_asignatura:a.asignatura});check();
@@ -126,6 +127,14 @@ const V738=(()=>{
      components.set(key,map);
     }
    }
+  }
+  const behaviorMap=new Map();
+  if(t!==1&&p!=='annual'&&model.motor&&(p!=='term'||elemental(c))){
+   const pn=p==='p1'?1:p==='p2'?2:3;
+   progress('Consultando comportamiento del parcial '+pn+'…');
+   const b=V739.verify(await rpc('v739_list',{...all(),p_parcial:pn}),c.id,t,pn);check();
+   if(!same(b.alumnos,roster))throw Error('La nómina de comportamiento no coincide con la matrícula vigente.');
+   for(const row of b.alumnos)if(row.revision>0)behaviorMap.set(row.id,row);
   }
   const documents=[],exportRows=[];
   for(let i=0;i<students.length;i++){
@@ -151,8 +160,10 @@ const V738=(()=>{
     if(sp.ovp?.aplica)specials.push(['Orientación Vocacional y Profesional',sp.ovp['trimestre_'+t]??'Pendiente']);
     for(const o of d.optativas_tercero_bgu||[])specials.push([label(o),uebraQualitativeGrade(o['trimestre_'+t])]);
    }
-   const behavior=partial?null:sp.comportamiento?.['trimestre_'+t];
-   documents.push(renderSheet(c,st,model,rows,{specials,behavior}));
+   const bp=behaviorMap.get(st.id);
+   const behavior=partial?bp?.descripcion:sp.comportamiento?.['trimestre_'+t];
+   documents.push(renderSheet(c,st,model,rows,{specials,behavior,behaviorP3:!partial?bp?.descripcion:null,
+    recommendation:partial?bp?.recomendacion:bp?.recomendacion?'Parcial 3: '+bp.recomendacion:null}));
    for(const row of rows)exportRows.push({student:st,subject:row.name,value:row.value,p1:row.p1,p2:row.p2,p3:row.p3});
   }
   check();const fresh=await v64Roster(c.id);check();if(!same(fresh,roster))throw Error('La matrícula vigente cambió. No se generó ningún documento.');
