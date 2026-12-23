@@ -48,8 +48,15 @@ const V737=(()=>{
    el('small',b,r.parcial<=2?'Formativa':m.nivel==='ELEMENTAL'?'Formativa y sumativa':'Sumativa');
   }
   if(!p){el('p',head,'Selecciona un parcial para registrar notas.','muted');card.hidden=true;items.hidden=true;project.hidden=true;return}
-  card.querySelector('h3').textContent='Nuevo insumo · Parcial '+p;
-  card.querySelector('p').textContent='Fecha de la actividad: '+rangeText(range(a,t,m))+'.';
+  card.querySelector('h3').textContent=p<3?'Nuevo aporte formativo · Parcial '+p:m.nivel==='ELEMENTAL'?'Nuevo aporte · Parcial 3':'Nueva evaluación sumativa · Parcial 3';
+  card.querySelector('p').textContent='Fecha de la actividad: '+rangeText(range(a,t,m))+'.'+(p===3?(m.nivel==='ELEMENTAL'?' Formativas, sumativas y proyecto: cada aporte cuenta en el promedio de P3.':' El proyecto y las otras evaluaciones sumativas forman P3, que representa el 30 % del trimestre.'):'');
+  if(p===3){
+   const type=card.querySelector('#gradeType'),other=type.querySelector('option[value="OTRO"]');
+   if(other)other.textContent='Otro (examen, práctica…)';
+   const quick=btn(type.closest('label'),'Examen',()=>{type.value='OTRO';type.dispatchEvent(new Event('change'));card.querySelector('#gradeOtherType').value='Examen';card.querySelector('#v732Nature').value='S';card.querySelector('#gradeName').focus()},'v740-exam');
+   quick.setAttribute('aria-label','Elegir examen como tipo de evaluación');
+  }
+  V740.mountTeacher(head,a,t,p,m);
   const host=card.querySelector('.grade-form'),lab=el('label',host,'Naturaleza'),sel=el('select',lab);sel.id='v732Nature';
   const opts=p<3?[['F','Formativa']]:m.nivel==='ELEMENTAL'?[['','Selecciona'],['F','Formativa'],['S','Sumativa']]:[['S','Sumativa']];
   for(const [k,v] of opts)el('option',sel,v).value=k;
@@ -74,13 +81,20 @@ const V737=(()=>{
    if(!Array.isArray(r?.items)||r.nivel!==m.nivel)throw Error('No se confirmó la clasificación.');
    const map=new Map(r.items.map(x=>[String(x.id),x]));
    const review=el('details',null,undefined,'card v737-review');const title=el('summary',review,'Por revisar');
+   const groups=new Map();
+   if(p===3){
+    const archive=box.querySelector(':scope > details');
+    for(const [kind,name] of (m.nivel==='ELEMENTAL'?[['F','Aportes formativos'],['S','Otras evaluaciones sumativas']]:[['S','Otras evaluaciones sumativas']])){
+     const section=el('section',null,undefined,'v740-insumo-group');el('h4',section,name);groups.set(kind,section);box.insertBefore(section,archive||null);
+    }
+   }
    let count=0,issues=0;
    for(const card of cards){
     const edit=card.querySelector('[data-grade-edit]'),it=byId.get(edit.dataset.gradeEdit),c=map.get(String(it?.id));
     if(!it)throw Error('Listado no conciliado');
     const s=itemState(it,c,m,t);
     if(s.confirmed&&s.p!==p)continue;
-    if(s.confirmed){count++;card.hidden=false;card.querySelector('.pill')?.remove();edit.classList.add('primary');if(p===3&&m.nivel==='ELEMENTAL')el('small',card.querySelector('.grow'),c.naturaleza==='F'?'Formativa':'Sumativa','muted');continue}
+    if(s.confirmed){count++;card.hidden=false;card.querySelector('.pill')?.remove();edit.classList.add('primary');if(p===3)groups.get(c.naturaleza)?.append(card);continue}
     // Keep legacy or inconsistent dates visible for review, never auto-classify.
     issues++;review.append(card);card.hidden=false;edit.disabled=true;
     const status=el('p',card,s.p?'Parcial '+s.p+' · Falta confirmar la clasificación.':'Fecha fuera del calendario. Solicita revisión a Administración.','muted');
@@ -99,7 +113,8 @@ const V737=(()=>{
     });
    }
    msg.textContent=count+' insumo'+(count===1?'':'s');
-   if(!count){const empty=el('p',null,'Todavía no hay insumos en este parcial.','muted v737-empty');header.after(empty)}
+   for(const section of groups.values())if(!section.querySelector('.grade-item'))el('p',section,'Sin aportes registrados.','muted');
+   if(!count&&!groups.size){const empty=el('p',null,'Todavía no hay insumos en este parcial.','muted v737-empty');header.after(empty)}
    if(issues){title.textContent='Insumos por revisar ('+issues+')';box.append(review)}
    // Archived records remain accessible within their own partial; out-of-range archived records remain visible.
    const archivedMap=new Map(archived.map(x=>[String(x.id),x]));
@@ -109,7 +124,7 @@ const V737=(()=>{
    }
    const archive=box.querySelector(':scope > details:not(.v737-review)');
    if(archive){const visible=[...archive.querySelectorAll('.grade-item')].filter(c=>!c.hidden).length;archive.hidden=!visible;archive.querySelector('summary').textContent='Insumos anulados ('+visible+')'}
-  }catch(e){if(live()){for(const c of cards)c.hidden=true;msg.textContent='No se pudo cargar los insumos. '+e.message;btn(header,'Reintentar',()=>renderGradeWorkspace())}}
+  }catch(e){if(live()){for(const c of cards)c.hidden=true;for(const g of box.querySelectorAll('.v740-insumo-group'))g.remove();msg.textContent='No se pudo cargar los insumos. '+e.message;btn(header,'Reintentar',()=>renderGradeWorkspace())}}
  }
  const gradeOrder=['SEGUNDO EGB','TERCERO EGB','CUARTO EGB','QUINTO EGB','SEXTO EGB','SEPTIMO EGB','OCTAVO EGB','NOVENO EGB','DECIMO EGB','PRIMERO BGU','SEGUNDO BGU','TERCERO BGU'];
  const norm=x=>String(x??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();

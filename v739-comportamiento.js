@@ -69,18 +69,19 @@ const V739=(()=>{
     let values=valid(s.valores)?[...s.valores]:['','','',''];
     let desc=s.descripcion||'',rec=s.recomendacion||'',lastSuggestion=suggestion(values);
     const editor=q('r9editor');
-    editor.innerHTML='<div class="r9-editor"><strong>'+escape(s.revision?'Valoración validada':'Valoración pendiente')+'</strong><div class="r9-skills">'+skills.map((skill,i)=>'<label>'+escape(skill)+'<select data-skill="'+i+'"><option value="">Seleccione…</option>'+choices.map(([v,n])=>'<option value="'+v+'">'+escape(n)+'</option>').join('')+'</select></label>').join('')+'</div><label>Descripción comportamental<textarea id="r9desc" maxlength="500" placeholder="Complete las cuatro habilidades para sugerir una descripción"></textarea></label><label>Recomendación para el aprendizaje y bienestar (opcional)<textarea id="r9rec" maxlength="500" placeholder="Acción concreta de acompañamiento, si corresponde"></textarea></label><div class="r9-actions"><button id="r9save" class="primary" type="button">Validar y guardar</button><span id="r9msg" role="status"></span></div></div>';
+    editor.innerHTML='<div class="r9-editor"><strong>'+escape(s.revision?'Valoración validada':'Valoración pendiente')+'</strong><div class="r9-skills">'+skills.map((skill,i)=>'<label>'+escape(skill)+'<select data-skill="'+i+'"><option value="">Seleccione…</option>'+choices.map(([v,n])=>'<option value="'+v+'">'+escape(n)+'</option>').join('')+'</select></label>').join('')+'</div><label>Descripción comportamental<textarea id="r9desc" maxlength="500" placeholder="Complete las cuatro habilidades para sugerir una descripción"></textarea></label><label>Recomendación anterior (R9) · solo consulta<textarea id="r9rec" maxlength="500" readonly></textarea></label><div class="r9-actions"><button id="r9save" class="primary" type="button">Validar y guardar</button><span id="r9msg" role="status"></span></div></div>';
     const inputs=[...editor.querySelectorAll('[data-skill]')],description=q('r9desc'),recommendation=q('r9rec'),save=q('r9save'),msg=q('r9msg');
-    description.value=desc;recommendation.value=rec;inputs.forEach((el,i)=>el.value=values[i]);
-    const refresh=()=>{save.disabled=readOnly||busy||!dirty||!valid(values)||!description.value.trim();save.hidden=readOnly;for(const el of [...inputs,description,recommendation])el.disabled=readOnly||busy};
+    description.value=desc;recommendation.value=rec;recommendation.closest("label").hidden=!rec;inputs.forEach((el,i)=>el.value=values[i]);
+    const recButton=V740.mountTutor(editor,context.course_id,Number(context.trimestre),Number(context.parcial),s);
+    const refresh=()=>{save.disabled=readOnly||busy||!dirty||!valid(values)||!description.value.trim();save.hidden=readOnly;for(const el of [...inputs,description])el.disabled=readOnly||busy;recommendation.disabled=true;recButton.disabled=busy};
     inputs.forEach((el,i)=>el.onchange=()=>{values[i]=el.value;const newSuggestion=suggestion(values);if(!description.value.trim()||description.value===lastSuggestion)description.value=newSuggestion||'';lastSuggestion=newSuggestion;dirty=true;refresh()});
-    description.oninput=recommendation.oninput=()=>{dirty=true;refresh()};
+    description.oninput=()=>{dirty=true;refresh()};
     save.onclick=async()=>{
      if(save.disabled||!live())return;
      busy=true;filtersDisabled(true);q('r9student').disabled=q('r9next').disabled=true;refresh();msg.textContent='Guardando…';
      const selected=s.id,version=token;
      try{
-      const result=await rpc('v739_save',{p_course_id:context.course_id,p_trimestre:Number(context.trimestre),p_parcial:Number(context.parcial),p_student_id:selected,p_valores:values,p_descripcion:description.value.trim(),p_recomendacion:recommendation.value.trim(),p_revision:s.revision});
+      const result=await rpc('v739_save',{p_course_id:context.course_id,p_trimestre:Number(context.trimestre),p_parcial:Number(context.parcial),p_student_id:selected,p_valores:values,p_descripcion:description.value.trim(),p_recomendacion:rec,p_revision:s.revision});
       if(!live()||version!==token)return;
       if(result?.id!==selected||!valid(result.valores)||result.revision!==s.revision+1||!result.validado_en)throw Error('No se pudo confirmar el guardado; recargue antes de reintentar.');
       Object.assign(s,result);dirty=false;busy=false;draw(selected);q('r9msg').textContent='Guardado y validado.';

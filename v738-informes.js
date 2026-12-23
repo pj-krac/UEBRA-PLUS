@@ -136,6 +136,14 @@ const V738=(()=>{
    if(!same(b.alumnos,roster))throw Error('La nómina de comportamiento no coincide con la matrícula vigente.');
    for(const row of b.alumnos)if(row.revision>0)behaviorMap.set(row.id,row);
   }
+  let recommendations=new Map();
+  if(t!==1&&p!=='annual'&&model.motor){
+   const pn=p==='p1'?1:p==='p2'?2:0;
+   progress('Consultando recomendaciones validadas…');
+   const data=await rpc('v740_report',{...all(),p_parcial:pn});check();
+   recommendations=V740.reportMap(data,c.id,t,pn);
+   if(!same(data.alumnos,roster))throw Error('La nómina de recomendaciones no coincide con la matrícula vigente.');
+  }
   const documents=[],exportRows=[];
   for(let i=0;i<students.length;i++){
    const st=students[i];check();progress('Preparando informe '+(i+1)+' de '+students.length+'…');
@@ -163,7 +171,7 @@ const V738=(()=>{
    const bp=behaviorMap.get(st.id);
    const behavior=partial?bp?.descripcion:sp.comportamiento?.['trimestre_'+t];
    documents.push(renderSheet(c,st,model,rows,{specials,behavior,behaviorP3:!partial?bp?.descripcion:null,
-    recommendation:partial?bp?.recomendacion:bp?.recomendacion?'Parcial 3: '+bp.recomendacion:null}));
+    recommendation:V740.resolve(recommendations.get(st.id),partial?bp?.recomendacion:bp?.recomendacion?'Parcial 3: '+bp.recomendacion:null)}));
    for(const row of rows)exportRows.push({student:st,subject:row.name,value:row.value,p1:row.p1,p2:row.p2,p3:row.p3});
   }
   check();const fresh=await v64Roster(c.id);check();if(!same(fresh,roster))throw Error('La matrícula vigente cambió. No se generó ningún documento.');

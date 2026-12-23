@@ -72,3 +72,30 @@
 .v737-students>div>span{min-width:0;overflow-wrap:anywhere}
 @media(max-width:1000px){.v737-analysis-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.v737-partials{grid-template-columns:1fr;gap:7px}#app button.v737-part{min-height:64px;padding:10px 12px;gap:3px}.v737-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.v737-stat strong{font-size:20px}.v737-analysis-fields{grid-template-columns:1fr}.v737-students>div{font-size:13px}#gradeItems .grade-item .row button{flex:1 1 auto}}
+
+/* R10 · Subnivel y recomendaciones */
+.v740-insumo-group{border:1px solid #d9e4ec;border-radius:14px;margin:12px 0;padding:14px;background:#fff;min-width:0}
+.v740-insumo-group>h4{color:#193c5d;margin:0 0 10px;font-size:16px}
+.v740-insumo-group>.grade-item{margin:8px 0}
+.v740-tools{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid #e2e8ef}
+.v740-tools .v740-open{border:1px solid #c6d6e5;background:#edf4fa;color:#173f6b}
+.v740-dialog{box-sizing:border-box;width:min(720px,calc(100% - 28px));max-height:90dvh;padding:0;border:1px solid #d7e2eb;border-radius:16px;background:white;color:#182b3a;box-shadow:0 24px 60px #10294040}
+.v740-dialog::backdrop{background:#142b46a8}
+.v740-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;background:#173f6b;color:#fff;padding:16px 20px;position:sticky;top:0;z-index:2}
+.v740-dialog-head h2{color:#fff;margin:0;font-size:20px}
+.v740-dialog-head p.muted{color:#dfebf5;margin:4px 0 0;overflow-wrap:anywhere}
+.v740-dialog-head .v740-close{background:#fff;color:#173f6b;flex-shrink:0;font-size:13px}
+.v740-dialog-body{padding:18px 20px;display:grid;gap:12px}
+.v740-dialog-body label{display:grid;gap:6px;margin:6px 0;font-weight:600}
+.v740-dialog-body select,.v740-dialog-body textarea{width:100%;box-sizing:border-box;min-width:0;font-size:16px;padding:10px;border:1px solid #bacbd9;border-radius:8px;color:#182b3a;background:#fff}
+.v740-dialog-body textarea{resize:vertical}
+.v740-dialog-body select:disabled,.v740-dialog-body textarea:disabled{background:#f3f5f6;color:#526572}
+.v740-status{padding:10px 12px;border-radius:8px;background:#e8f4ee;color:#1a5a40;margin:4px 0}
+.v740-aporte{border:1px solid #dae4ed;background:#f5f8fb;padding:12px;border-radius:9px;margin:8px 0;overflow-wrap:anywhere}
+.v740-aporte p{margin:6px 0;white-space:pre-wrap}.v740-aporte strong{font-size:13px;color:#173f6b}
+.v740-incorporar{font-size:13px;color:#173f6b;background:#fff}
+.v740-actions{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}
+.v740-actions button{min-height:42px}
+@media(max-width:600px){.v740-dialog{width:calc(100% - 16px);max-height:94dvh}.v740-dialog-body,.v740-dialog-head{padding:12px}.v740-tools>button,.v740-actions>button{width:100%}.v740-insumo-group{padding:10px}}
+
+.v740-exam{justify-self:start;width:auto;padding:6px 12px;font-size:13px;color:#173f6b;border-color:#bccfe0;background:#f1f6fb}
