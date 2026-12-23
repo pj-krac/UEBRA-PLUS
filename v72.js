@@ -150,8 +150,8 @@ async function readWatchMiee(c,item,t,roster,d,gm,ok){
   return (valid?'P'+c.parcial+' · '+(c.naturaleza==='F'?'Formativa':'Sumativa')+' · ':'Por clasificar · ')+i.nombre+' · '+(i.fecha||'')+' (definitiva)';
  })];
  const elemental=mode.nivel==='ELEMENTAL';
- headers.push('Parcial 1','Parcial 2',elemental?'Parcial 3':'Parcial 3 · Sumativa',...(elemental?['Equivalencia']:['Formativa P1 + P2','Aporte 70 %','Aporte 30 %']),'Trimestral');
- const vals=roster.map(st=>{const x=cm.get(st.id);return [st.nombre,...d.items.map(i=>gm.get(st.id+'|'+i.id)?.efectiva??null),x.p1??null,x.p2??null,x.p3??null,...(elemental?[x.equivalencia??null]:[x.formativa??null,x.ponderado_f??null,x.ponderado_s??null]),x.total??null]});
+ headers.push('Parcial 1','Parcial 2',elemental?'Parcial 3':'Parcial 3 · Sumativa',...(elemental?['Equivalencia']:['P3 · Formativas','Formativa P1–P3','Aporte 70 %','Aporte 30 %']),'Trimestral');
+ const vals=roster.map(st=>{const x=cm.get(st.id);return [st.nombre,...d.items.map(i=>gm.get(st.id+'|'+i.id)?.efectiva??null),x.p1??null,x.p2??null,x.p3??null,...(elemental?[x.equivalencia??null]:[x.p3_formativa??null,x.formativa??null,x.ponderado_f??null,x.ponderado_s??null]),x.total??null]});
  const counters=['p1','p2','p3','total'].map((k,i)=>progress(roster.filter(st=>has(cm.get(st.id)[k])).length,roster.length,['P1 calculado','P2 calculado','P3 calculado','Trimestre calculado'][i])).join('');
  return {headers,vals,counters,elemental};
 }
@@ -237,5 +237,5 @@ window.v72TeacherWatch=async function(){
   };
  }catch(e){if(live())root.textContent='No se pudieron consultar los cursos: '+e.message}
 };
-document.querySelector('.v60-release').textContent='V73.2 R10 · MIEE';
+document.querySelector('.v60-release').textContent='V73.2 R11 · MIEE';
 })();

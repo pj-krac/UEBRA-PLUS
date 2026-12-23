@@ -20,7 +20,7 @@
    &&ps[0].inicio===bounds[term][0]&&ps[2].fin===bounds[term][1];
  }
  function partial(date,ps){if(!validDate(date)||!Array.isArray(ps))return 0;let found=ps.filter(p=>validDate(p.inicio)&&validDate(p.fin)&&date>=p.inicio&&date<=p.fin);return found.length===1?Number(found[0].parcial):0}
- function kindAllowed(l,p,k){return (l==='ELEMENTAL'||l==='NUMERIC')&&(p===1||p===2?k==='F':p===3?(l==='ELEMENTAL'?k==='F'||k==='S':k==='S'):false)}
+ function kindAllowed(l,p,k){return (l==='ELEMENTAL'||l==='NUMERIC')&&(p===1||p===2?k==='F':p===3?(k==='F'||k==='S'):false)}
  // Enter grades as decimal hundredths. No binary rounding in the averages.
  function cents(value){
   if(value===null||value===undefined||String(value).trim()==='')return null;
@@ -34,10 +34,10 @@
  const val=n=>n===null?null:n/100;
  const fmt=n=>n===null||n===undefined?'—':Number(n).toFixed(2).replace('.',',');
  function elementalCode(n){const x=cents(n);return x===null?null:QUAL[10-Math.floor(Math.max(100,x)/100)]}
- function evaluate(l,inputs,project){
+ function evaluate(l,inputs,project,policy='PROMEDIO_SIMPLE'){
   if(!['ELEMENTAL','NUMERIC'].includes(l))return {status:'NO_APLICA',total:null};
   if(!Array.isArray(inputs))throw Error('Lista de evidencias inválida');
-  const issues=[], seen=new Set(), groups={1:[],2:[],3:[]},form=[],sum=[];
+  const issues=[], seen=new Set(), groups={1:[],2:[],3:[]},form=[],sum=[],f3=[],other=[];
   let p3form=0,otherSum=0;
   for(const it of inputs){
    const p=Number(it.partial),k=it.kind,id=String(it.id??'');
@@ -48,7 +48,7 @@
    try{score=cents(it.score)}catch(e){issues.push(e.message);continue}
    if(score===null){issues.push('Insumo pendiente');continue}
    groups[p].push(score);(k==='F'?form:sum).push(score);
-   if(p===3&&k==='F')p3form++;if(p===3&&k==='S')otherSum++;
+   if(p===3&&k==='F'){p3form++;f3.push(score)}if(p===3&&k==='S'){otherSum++;other.push(score)}
   }
   let proj;
   try{proj=cents(project)}catch(e){issues.push(e.message);proj=null}
@@ -58,12 +58,17 @@
   if(!groups[2].length)issues.push('Sin aportes de P2');
   if(!otherSum)issues.push('Sin otra valoración sumativa');
   if(l==='ELEMENTAL'&&!p3form)issues.push('Sin aporte formativo de P3');
-  const p1=avg(groups[1]),p2=avg(groups[2]),p3=avg(groups[3]),f=avg(form),s=avg(sum);
+  const p1=avg(groups[1]),p2=avg(groups[2]),f=avg(form),exam=avg(other);
+  const institutional=l==='NUMERIC'&&policy==='INSTITUCIONAL';
+  const s=institutional?(proj===null||exam===null?null:Math.floor((proj+2*exam)/3)):avg(sum);
+  const p3=l==='ELEMENTAL'?avg(groups[3]):s;
+  const weightedProject=institutional&&proj!==null&&exam!==null?Math.floor(proj/10):null;
+  const weightedExam=institutional&&proj!==null&&exam!==null?Math.floor(exam/5):null;
   const weightedF=l==='NUMERIC'&&f!==null?Math.floor(f*70/100):null;
-  const weightedS=l==='NUMERIC'&&s!==null?Math.floor(s*30/100):null;
+  const weightedS=l==='NUMERIC'&&s!==null?(institutional?weightedProject+weightedExam:Math.floor(s*30/100)):null;
   const bruto=issues.length?null:l==='ELEMENTAL'?avg([p1,p2,p3]):weightedF+weightedS;
   const total=bruto===null?null:Math.max(100,bruto);
-  return {status:issues.length?'PENDIENTE':'SIMULACION_COMPLETA',p1:val(p1),p2:val(p2),p3:val(p3),formativa:val(f),sumativa:val(s),ponderadoF:val(weightedF),ponderadoS:val(weightedS),total:val(total),totalBruto:val(bruto),ajusteMinimo:bruto!==null&&bruto<100,equivalencia:l==='ELEMENTAL'&&total!==null?elementalCode(val(total)):null,issues:[...new Set(issues)]};
+  return {status:issues.length?'PENDIENTE':'SIMULACION_COMPLETA',p1:val(p1),p2:val(p2),p3:val(p3),p3Formativa:val(avg(f3)),otrasSumativas:val(exam),ponderadoProyecto:val(weightedProject),ponderadoExamen:val(weightedExam),formativa:val(f),sumativa:val(s),ponderadoF:val(weightedF),ponderadoS:val(weightedS),total:val(total),totalBruto:val(bruto),ajusteMinimo:bruto!==null&&bruto<100,equivalencia:l==='ELEMENTAL'&&total!==null?elementalCode(val(total)):null,issues:[...new Set(issues)]};
  }
  function annual(values){if(!Array.isArray(values)||values.length!==3)return null;const c=values.map(cents);return c.includes(null)?null:val(avg(c))}
  function improvementSum(original,additional){

@@ -45,22 +45,26 @@ const V737=(()=>{
    const b=btn(bar,'',()=>{if(add.disabled&&add.textContent==='Creando…')return;if(gradeAssignment!==a||gradeTrimester!==t||r.parcial===p)return;if(card.querySelector('#gradeName').value.trim()&&!confirm('Hay un insumo sin crear. ¿Cambiar de parcial?'))return;choose(a,t,r.parcial);void renderGradeWorkspace()},r.parcial===p?'v737-part active':'v737-part');
    b.setAttribute('aria-pressed',String(r.parcial===p));
    el('strong',b,'Parcial '+r.parcial);el('small',b,rangeText(r));
-   el('small',b,r.parcial<=2?'Formativa':m.nivel==='ELEMENTAL'?'Formativa y sumativa':'Sumativa');
+   el('small',b,r.parcial<=2?'Formativa':'Formativa y sumativa');
   }
   if(!p){el('p',head,'Selecciona un parcial para registrar notas.','muted');card.hidden=true;items.hidden=true;project.hidden=true;return}
-  card.querySelector('h3').textContent=p<3?'Nuevo aporte formativo · Parcial '+p:m.nivel==='ELEMENTAL'?'Nuevo aporte · Parcial 3':'Nueva evaluación sumativa · Parcial 3';
-  card.querySelector('p').textContent='Fecha de la actividad: '+rangeText(range(a,t,m))+'.'+(p===3?(m.nivel==='ELEMENTAL'?' Formativas, sumativas y proyecto: cada aporte cuenta en el promedio de P3.':' El proyecto y las otras evaluaciones sumativas forman P3, que representa el 30 % del trimestre.'):'');
-  if(p===3){
-   const type=card.querySelector('#gradeType'),other=type.querySelector('option[value="OTRO"]');
-   if(other)other.textContent='Otro (examen, práctica…)';
-   const quick=btn(type.closest('label'),'Examen',()=>{type.value='OTRO';type.dispatchEvent(new Event('change'));card.querySelector('#gradeOtherType').value='Examen';card.querySelector('#v732Nature').value='S';card.querySelector('#gradeName').focus()},'v740-exam');
-   quick.setAttribute('aria-label','Elegir examen como tipo de evaluación');
-  }
+  card.querySelector('h3').textContent=p<3?'Nuevo aporte formativo · Parcial '+p:'Nuevo aporte · Parcial 3';
+  card.querySelector('p').textContent='Fecha de la actividad: '+rangeText(range(a,t,m))+'.'+(p===3?(m.nivel==='ELEMENTAL'?' Formativas, sumativas y proyecto: cada aporte cuenta en el promedio de P3.':' Las formativas de P3 cuentan en el 70 %. El examen y el proyecto integran el 30 % sumativo.'):'');
   V740.mountTeacher(head,a,t,p,m);
   const host=card.querySelector('.grade-form'),lab=el('label',host,'Naturaleza'),sel=el('select',lab);sel.id='v732Nature';
-  const opts=p<3?[['F','Formativa']]:m.nivel==='ELEMENTAL'?[['','Selecciona'],['F','Formativa'],['S','Sumativa']]:[['S','Sumativa']];
+  const opts=p<3?[['F','Formativa']]:[['','Selecciona el tipo de evaluación'],['F','Formativa'],['S','Sumativa']];
   for(const [k,v] of opts)el('option',sel,v).value=k;
   lab.hidden=opts.length===1;
+  if(p===3){
+   const type=card.querySelector('#gradeType');
+   const exam=el('option',type,'Examen');exam.value='EXAMEN';
+   const other=type.querySelector('option[value="OTRO"]');if(other)other.textContent='Otro';
+   const change=type.onchange;
+   type.onchange=()=>{change?.();if(type.value==='EXAMEN')sel.value='S';};
+   sel.onchange=()=>{if(sel.value==='F'&&type.value==='EXAMEN'){type.value='LECCION_ORAL';type.onchange()}};
+   // Nature must be chosen, not inferred from the date alone.
+   host.prepend(lab);
+  }
   add.textContent='Crear y registrar notas';
   project.hidden=p!==3;
  }
@@ -84,7 +88,7 @@ const V737=(()=>{
    const groups=new Map();
    if(p===3){
     const archive=box.querySelector(':scope > details');
-    for(const [kind,name] of (m.nivel==='ELEMENTAL'?[['F','Aportes formativos'],['S','Otras evaluaciones sumativas']]:[['S','Otras evaluaciones sumativas']])){
+    for(const [kind,name] of [['F','Evaluaciones formativas'],['S','Evaluaciones sumativas (examen u otra)']]){
      const section=el('section',null,undefined,'v740-insumo-group');el('h4',section,name);groups.set(kind,section);box.insertBefore(section,archive||null);
     }
    }
@@ -101,7 +105,7 @@ const V737=(()=>{
     if(!s.p||!c||c.fecha!==it.fecha)continue;
     const wrap=el('div',card,undefined,'v737-confirm');
     const kind=el('select',wrap);kind.setAttribute('aria-label','Naturaleza del insumo');
-    for(const [val,name] of (s.p<3?[['F','Formativa']]:m.nivel==='ELEMENTAL'?[['','Selecciona'],['F','Formativa'],['S','Sumativa']]:[['S','Sumativa']]))el('option',kind,name).value=val;
+    for(const [val,name] of (s.p<3?[['F','Formativa']]:[['','Selecciona'],['F','Formativa'],['S','Sumativa']]))el('option',kind,name).value=val;
     const save=btn(wrap,'Confirmar clasificación',async()=>{
      if(!live()||!E.kindAllowed(m.nivel,s.p,kind.value))return;
      if(!confirm('¿Confirmas la fecha real y la clasificación de este insumo?'))return;
@@ -172,7 +176,7 @@ const V737=(()=>{
    const unique=arr=>[...new Set(arr)].map(x=>[x,x]);
    fill(grade,unique(rows.map(a=>a.grado)));
    fill(term,[['1','Primero'],['2','Segundo'],['3','Tercero']],String(V73Transition.currentTerm(ecuadorDate())));
-   fill(period,[['total','Trimestre completo'],['p1','Parcial 1'],['p2','Parcial 2'],['p3','Parcial 3']]);
+   fill(period,[['total','Trimestre completo'],['p1','Parcial 1'],['p2','Parcial 2'],['p3','Parcial 3'],['p3_formativa','P3 · solo formativas']]);
    const out=el('div',root,undefined,'v737-analysis-results');
    const run=btn(root,'Consultar notas',consult,'primary');root.insertBefore(run,out);
    let sequence=0;const reset=()=>{sequence++;run.disabled=false;out.replaceChildren();};
@@ -200,7 +204,7 @@ const V737=(()=>{
       if(!ok())return;if(rr.some(r=>r.error))throw Error(rr.find(r=>r.error).error.message);
       values=rr.map(r=>r.data);
      }
-     if(ok())stats(out,summarize(students,values),part==='total'?'Trimestre '+t:'Avance · Trimestre '+t+' · Parcial '+part.slice(1));
+     if(ok())stats(out,summarize(students,values),part==='total'?'Trimestre '+t:part==='p3_formativa'?'Avance · Trimestre '+t+' · P3 formativas':'Avance · Trimestre '+t+' · Parcial '+part.slice(1));
     }catch(e){if(ok())out.textContent='No se pudo consultar: '+e.message}finally{if(ok())run.disabled=false}
    }
   }catch(e){if(live()){notice.textContent='No se pudo cargar: '+e.message;btn(root,'Reintentar',showAnalysis)}}

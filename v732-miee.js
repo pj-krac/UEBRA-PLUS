@@ -18,7 +18,7 @@ const V732=(()=>{
   const date=document.querySelector('#gradeDate');
   function sync(){
    const p=E.partial(date.value,ps(m));sl.replaceChildren();
-   const options=p===0?[['','Fecha por revisar']]:p<3?[['F','Formativa']]:m.nivel==='ELEMENTAL'?[['','Seleccione naturaleza'],['F','Formativa'],['S','Sumativa']]:[['S','Sumativa']];
+   const options=p===0?[['','Fecha por revisar']]:p<3?[['F','Formativa']]:[['','Seleccione naturaleza'],['F','Formativa'],['S','Sumativa']];
    for(const [k,v] of options){const o=dom('option',v,sl);o.value=k}
    info.textContent=p?'Parcial '+p:'Fecha fuera del calendario aprobado';sl.dataset.parcial=String(p);
   }date.addEventListener('change',sync);sync();
@@ -57,10 +57,10 @@ const V732=(()=>{
   if(c.nap)return '<span class="project-metrics">NAP · '+fmtGrade(c.total)+'</span>';
   const ajuste=c.ajuste_minimo?' · Promedio bruto: '+fmtGrade(c.total_bruto)+' (mínimo final 1,00)':'';
   if(c.nivel==='ELEMENTAL')return '<span class="project-metrics"><b>P1:</b> '+fmtGrade(c.p1)+' · <b>P2:</b> '+fmtGrade(c.p2)+' · <b>P3:</b> '+fmtGrade(c.p3)+' · <b>Trimestre:</b> '+fmtGrade(c.total)+(c.equivalencia?' ('+esc(c.equivalencia)+')':'')+ajuste+'</span>';
-  return '<span class="project-metrics"><b>Formativa 70 %:</b> '+fmtGrade(c.formativa)+' · aporta '+fmtGrade(c.ponderado_f)+' /7 · <b>Sumativa 30 %:</b> '+fmtGrade(c.sumativa)+' · aporta '+fmtGrade(c.ponderado_s)+' /3 · <b>Trimestre:</b> '+fmtGrade(c.total)+ajuste+'</span>';
+  return '<span class="project-metrics"><b>Formativa P1–P3 · 70 %:</b> '+fmtGrade(c.formativa)+' · aporta '+fmtGrade(c.ponderado_f)+' /7 · <b>Sumativa 30 %:</b> '+fmtGrade(c.sumativa)+' · aporta '+fmtGrade(c.ponderado_s)+' /3 · <b>Trimestre:</b> '+fmtGrade(c.total)+ajuste+'</span>';
  }
  async function exportMap(a,t){return new Map((await rpc('v732_item_effectives',scope(a,t))).map(x=>[x.id,x.efectiva]))}
- function headers(t,m){if(!m?.activo||m.nivel!=='ELEMENTAL')return ['T'+t+' formativa /10','T'+t+' aporte 70 % /7','T'+t+' sumativa /10','T'+t+' aporte 30 % /3','T'+t+' total /10'];return ['T'+t+' P1 /10','T'+t+' P2 /10','T'+t+' P3 /10','T'+t+' equivalencia','T'+t+' total /10']}
+ function headers(t,m){if(!m?.activo||m.nivel!=='ELEMENTAL')return ['T'+t+(m?.activo?' formativa P1–P3 /10':' formativa /10'),'T'+t+' aporte 70 % /7','T'+t+' sumativa /10','T'+t+' aporte 30 % /3','T'+t+' total /10'];return ['T'+t+' P1 /10','T'+t+' P2 /10','T'+t+' P3 /10','T'+t+' equivalencia','T'+t+' total /10']}
  function parts(c,m){if(!c)return [null,null,null,null,null];if(c.nap)return [null,null,null,null,c.total??null];if(m.nivel==='ELEMENTAL')return [c.p1??null,c.p2??null,c.p3??null,c.equivalencia??null,c.total??null];return [c.formativa??null,c.ponderado_f??null,c.sumativa??null,c.ponderado_s??null,c.total??null]}
  // V73.2 R6 — orden académico y referencia automática, sin cambiar RPC ni permisos.
  const adminNorm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase().replace(/\s+/g,' ');
