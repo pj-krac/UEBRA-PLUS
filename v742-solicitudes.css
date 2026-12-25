@@ -1,0 +1,15 @@
+.v742{--navy:#173b5b;--gold:#c4a24a;display:grid;gap:13px;min-width:0}
+.v742 h2,.v742 h3,.v742 h4,.v742 p{margin:0}
+.v742-heading,.v742-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.v742-heading h2,.v742-heading h3{color:var(--navy)}.v742-actions{justify-content:flex-start}
+.v742-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px}
+.v742 label{display:grid;gap:6px;font-size:.9rem;font-weight:600;min-width:0}
+.v742 input:not([type=checkbox]),.v742 select,.v742 textarea{width:100%;box-sizing:border-box;min-width:0;min-height:42px;border:1px solid #d5dfe7;border-radius:9px;padding:9px;background:#fff;color:#17283c}
+.v742-counts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.v742-counts>div{display:grid;gap:4px;padding:13px;border:1px solid #dce4ea;border-radius:13px;background:#f7f9fc}.v742-counts strong{font-size:1.5rem;color:var(--navy)}.v742-counts span{font-size:.85rem;color:#475569}
+.v742-status{display:inline-flex;font-weight:650;border-radius:22px;padding:6px 10px;background:#e7edf4;color:#16416b;font-size:.8rem}
+.v742-status.REALIZADA{background:#e1f3e9;color:#116342}.v742-status.EN_REVISION,.v742-status.PROGRAMADA{background:#fff0c8;color:#7a5000}.v742-status.NO_PROCEDE{background:#fbe7e7;color:#8a2727}
+.v742-request{margin-bottom:12px;border-left:4px solid var(--gold)}
+.v742-target,.v742-meta{overflow-wrap:anywhere}.v742-meta,.v742-hint{font-size:.88rem;color:#465b70}.v742-petition,.v742-hint,.v742-close{border:1px solid #dde5ec;background:#f4f7fa;border-radius:10px;padding:13px;white-space:pre-wrap}.v742-close{display:grid;gap:10px}
+.v742-check{display:flex!important;align-items:center;gap:8px!important}.v742-check input{width:20px;height:20px}
+.v742-error{color:#a52424!important;white-space:pre-wrap}.v742-good{background:#e1f3e9;color:#126346;padding:10px;border-radius:8px}.v742-event{border-left:3px solid var(--gold);padding:10px 14px;margin:12px 0;background:#f5f7fa;border-radius:8px;overflow-wrap:anywhere}
+@media(max-width:650px){.v742-counts{grid-template-columns:repeat(2,1fr)}.v742-actions>button{flex:1 1 auto}.v742-heading{align-items:flex-start}.v742-heading>button{width:100%}}
