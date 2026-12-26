@@ -24,7 +24,7 @@
   const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='UEBRA_solicitudes_mejora_T'+state.term+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
  }
  function shell(){
-  root().innerHTML='<div class="card v742"><div class="v742-heading"><div><h2>Solicitudes de mejora</h2><p class="muted">Reciba, programe y verifique las mejoras de calificaciones.</p></div><button class="primary" id="v742New" type="button">+ Nueva solicitud</button></div><div class="v742-filters"><label>Trimestre<select id="v742Term"><option value="2">Segundo trimestre</option><option value="3">Tercer trimestre</option></select></label><label>Grado y jornada<select id="v742Course"></select></label><label>Asignatura<select id="v742Subject"></select></label><label>Estado<select id="v742State"></select></label></div><div id="v742Notice" role="status"></div><div id="v742Counts" class="v742-counts"></div><div class="v742-actions"><button type="button" id="v742Reload">Actualizar</button><button type="button" id="v742Export">Descargar CSV</button><button type="button" id="v742Gaps">Mejoras sin solicitud</button></div></div><div id="v742Form"></div><div id="v742List"></div>';
+  root().innerHTML='<div class="card v742"><div class="v742-heading"><div><h2>Solicitudes de mejora</h2><p class="muted">Reciba, programe y verifique las mejoras de calificaciones.</p></div><button class="primary" id="v742New" type="button">+ Nueva solicitud</button></div><div class="v742-filters"><label>Trimestre<select id="v742Term"><option value="2">Segundo trimestre</option><option value="3">Tercer trimestre</option></select></label><label>Grado y jornada<select id="v742Course"></select></label><label>Asignatura<select id="v742Subject"></select></label><label>Estado<select id="v742State"></select></label></div><div id="v742Notice" role="status"></div><div id="v742Counts" class="v742-counts"></div><div class="v742-actions"><button type="button" id="v744Delivery">Entrega y plazos</button><button type="button" id="v742Reload">Actualizar</button><button type="button" id="v742Export">Descargar CSV</button><button type="button" id="v742Gaps">Mejoras sin solicitud</button></div></div><div id="v742Form"></div><div id="v742List"></div>';
   $('#v742Term').value=String(state.term);
   $('#v742State').innerHTML=opts([['','Todos los estados'],...Object.entries(status)],'');
   $('#v742Course').innerHTML=opts([['','Todos los grados y jornadas']],'');
@@ -33,7 +33,7 @@
   $('#v742Course').onchange=()=>{fillSubjects();render();};
   $('#v742Subject').onchange=render;$('#v742State').onchange=render;
   $('#v742Reload').onclick=load;
-  $('#v742New').onclick=()=>newRequest();
+  $('#v742New').onclick=()=>newRequest();$('#v744Delivery').onclick=()=>delivery();
   $('#v742Export').onclick=()=>csvDownload(filtered());$('#v742Gaps').onclick=gaps;
  }
  async function open(){
@@ -88,7 +88,7 @@
   const c=$('#v742NewCourse',form),st=$('#v742Student',form),ta=$('#v742Target',form),info=$('#v742NewInfo',form),btn=$('#v742Create',form);
   function students(){st.innerHTML=opts([['','Seleccione…'],...state.students.filter(x=>x.course_id===c.value).map(x=>[x.id,x.nombre])],prefill.student||'');prefill.student=null;targets();}
   async function targets(){const run=++sub,selected=st.value;btn.disabled=true;ta.innerHTML=opts([['','Cargando…']],'');message(info,'');if(!selected){ta.innerHTML=opts([['','Seleccione estudiante']],'');return;}
-   try{const a=await rpc('v742_options',{p_student:selected,p_term:state.term,p_family:false});if(!local()||sub!==run||st.value!==selected)return;ta.innerHTML=opts([['',a.length?'Seleccione evaluación…':'Sin evaluaciones disponibles'],...a.map(x=>[x.target,x.asignatura+' · P'+x.parcial+' · '+x.actividad+' · '+modes[x.modalidad]+' · '+grade(x.nota)+(x.cupo?'':' (revisión de cupo/rango)')])],prefill.target||'');prefill.target=null;btn.disabled=!a.length;message(info,a.length?'':'No hay evaluaciones elegibles sin solicitud previa.');}
+   try{const a=await rpc('v742_options',{p_student:selected,p_term:state.term,p_family:false});if(!local()||sub!==run||st.value!==selected)return;ta.innerHTML=opts([['',a.length?'Seleccione evaluación…':'Sin evaluaciones disponibles'],...a.map(x=>[x.target,x.asignatura+' · P'+x.parcial+' · '+x.actividad+' · '+modes[x.modalidad]+' · '+grade(x.nota)+(x.cupo?'':' (revisión de cupo/rango)')+(x.plazo?.estado==='VENCIDO'?' · Plazo terminado':x.plazo?.estado==='REVISION'?' · Revisar plazo':'')])],prefill.target||'');prefill.target=null;btn.disabled=!a.length;message(info,a.length?'':'No hay evaluaciones elegibles sin solicitud previa.');}
    catch(e){if(local()&&sub===run)message(info,e.message,true);}
   }
   c.onchange=students;st.onchange=targets;$('#v742Close',form).onclick=()=>form.replaceChildren();students();
@@ -97,6 +97,25 @@
    try{const id=await rpc('v742_submit',data);if(!local())return;await load();if(root()?.isConnected)message($('#v742Notice'),'Solicitud registrada: '+id);}
    catch(e){if(local()){message(info,e.message,true);btn.disabled=false;}}
   };
+  form.scrollIntoView({block:'start',behavior:'smooth'});
+ }
+
+ async function delivery(){
+  if(!state?.ready)return;
+  const token=seq,form=$('#v742Form'),cs=new Map();for(const x of state.students)cs.set(x.course_id,x);
+  form.innerHTML='<div class="card v742"><div class="v742-heading"><h3>Entrega y plazos de evaluación</h3><button type="button" id="v744Close">Cerrar</button></div><p class="muted">Registre la fecha real de entrega al estudiante, no la fecha de carga. Dos días hábiles desde la entrega; los registros anteriores se revisan sin caducidad retroactiva.</p><div class="v742-filters"><label>Grado y jornada<select id="v744Course">'+opts([['','Seleccione…'],...[...cs.values()].sort(sorted).map(x=>[x.course_id,x.curso+' · '+x.jornada])],$('#v742Course').value)+'</select></label><label>Estudiante<select id="v744Student"></select></label><label>Evaluación<select id="v744Target"></select></label><label>Fecha real de entrega<input id="v744Date" type="date" min="2026-12-02" max="'+esc(today())+'"></label></div><label>Referencia de evidencia<input id="v744Ref" maxlength="300" placeholder="Ej.: Evaluación entregada en clase"></label><div id="v744Info" role="status"></div><div class="v742-actions"><button class="primary" type="button" id="v744Confirm" disabled>Confirmar entrega</button><button type="button" id="v744Audit" disabled>Historial de publicación</button></div></div>';
+  const c=$('#v744Course',form),st=$('#v744Student',form),ta=$('#v744Target',form),btn=$('#v744Confirm',form),info=$('#v744Info',form),audit=$('#v744Audit',form);
+  let run=0,targets=[];const live=()=>active(token)&&btn.isConnected;
+  function update(){const t=targets.find(x=>x.target===ta.value);btn.disabled=!t||t.naturaleza!=='S'||!!t.plazo?.entrega;audit.disabled=!t;message(info,t?.plazo?.entrega?'Entrega confirmada: '+date(t.plazo.entrega)+' · '+(t.plazo.vence?new Date(t.plazo.vence).toLocaleString('es-EC',{timeZone:'America/Guayaquil'}):'En revisión'):t?.naturaleza==='F'?'Formativa: '+(t.plazo?.vence?'vence '+new Date(t.plazo.vence).toLocaleString('es-EC',{timeZone:'America/Guayaquil'}):'plazo por verificar'):'');}
+  async function loadTargets(){const id=++run,student=st.value;targets=[];btn.disabled=true;audit.disabled=true;ta.innerHTML=opts([['','Seleccione estudiante']],'');if(!student)return;
+   try{const a=await rpc('v742_options',{p_student:student,p_term:state.term,p_family:false});if(!live()||id!==run)return;targets=a;ta.innerHTML=opts([['',targets.length?'Seleccione evaluación…':'Sin evaluaciones disponibles'],...targets.map(x=>[x.target,x.asignatura+' · '+x.actividad+' · '+grade(x.nota)])],'');update();}catch(e){if(live()&&id===run)message(info,e.message,true);}
+  }
+  function students(){st.innerHTML=opts([['','Seleccione…'],...state.students.filter(x=>x.course_id===c.value).map(x=>[x.id,x.nombre])],'');loadTargets();}
+  c.onchange=students;st.onchange=loadTargets;ta.onchange=update;$('#v744Close',form).onclick=()=>form.replaceChildren();students();
+  btn.onclick=async()=>{if(!live()||btn.disabled)return;const student=st.value,target=ta.value,d=$('#v744Date',form).value,ref=$('#v744Ref',form).value.trim();if(!d||ref.length<3)return message(info,'Complete la fecha y evidencia de entrega.',true);btn.disabled=true;
+   try{const r=await rpc('v744_confirm_delivery',{p_student:student,p_term:state.term,p_target:target,p_date:d,p_ref:ref});if(!live()||st.value!==student||ta.value!==target)return;const t=targets.find(x=>x.target===target);if(t)t.plazo=r;update();message(info,'Entrega registrada. '+(r.vence?'Vencimiento: '+new Date(r.vence).toLocaleString('es-EC',{timeZone:'America/Guayaquil'}):'Plazo en revisión; sin vencimiento automático.'));}catch(e){if(live()) {update();message(info,e.message,true);}}
+  };
+  audit.onclick=async()=>{if(!live()||!ta.value)return;const student=st.value,target=ta.value;try{const a=await rpc('v744_audit',{p_student:student,p_term:state.term,p_target:target});if(!live()||student!==st.value||target!==ta.value)return;if(!a)return message(info,'No hay eventos de publicación R14.');const u=URL.createObjectURL(new Blob([JSON.stringify(a,null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=u;link.download='UEBRA_historial_publicacion.json';link.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}catch(e){if(live())message(info,e.message,true);}};
   form.scrollIntoView({block:'start',behavior:'smooth'});
  }
  function edit(r){
@@ -109,10 +128,11 @@
   '<div id="v742EditInfo" role="status"></div></div>';
   $('#v742Close',form).onclick=()=>form.replaceChildren();
   const el=$('#v742Deadline',form);
-  if(el){const refresh=()=>{if(r.naturaleza!=='S'){el.textContent='Formativa: aplicar fechas y mecanismo del MIEE institucional.';return;}
+  const snapshot=r.v744_plazo; if(snapshot){const notice=document.createElement('p');notice.className='v742-hint';notice.textContent='Control de recepción: '+({EN_PLAZO:'En plazo',REVISAR:'Revisar evidencia',FUERA_DE_PLAZO:'Fuera de plazo: revisión administrativa',HORA_POR_VERIFICAR:'Hora por verificar: revisión administrativa'}[snapshot.control_recepcion]||'Por verificar');el?.before(notice);}
+  if(el){const refresh=()=>{if(r.naturaleza!=='S'){el.textContent='Formativa: 48 horas desde el primer registro de la nota. Las anteriores se revisan con evidencia.';return;}
    const d=$('#v742Comm',form).value;let limit='—';if(d){let n=0,dt=new Date(d+'T12:00:00Z');while(n<2){dt.setUTCDate(dt.getUTCDate()+1);if(![0,6].includes(dt.getUTCDay()))n++;}limit=dt.toISOString().slice(0,10);}
    const dd=new Date(r.recibido+'T12:00:00Z');dd.setUTCDate(dd.getUTCDate()+5);const five=dd.toISOString().slice(0,10);
-   el.textContent='Sumativa: 2 días hábiles desde la comunicación. Referencia (sin feriados): '+date(limit)+(d&&r.recibido>limit?' · Revisar posible recepción fuera de plazo.':'')+(r.modalidad==='REFUERZO'?' · Evaluación dentro de 5 días de recepción ('+date(five)+').':'')+' Documente la revisión real; el sistema no rechaza automáticamente.';};$('#v742Comm',form).onchange=refresh;refresh();}
+   el.textContent='Sumativa: 2 días hábiles desde la comunicación. Referencia orientativa (servidor verifica calendario): '+date(limit)+(d&&r.recibido>limit?' · Revisar posible recepción fuera de plazo.':'')+(r.modalidad==='REFUERZO'?' · Evaluación dentro de 5 días de recepción ('+date(five)+').':'')+' Documente la revisión real; el sistema no rechaza automáticamente.';};$('#v742Comm',form).onchange=refresh;refresh();}
   form.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{
    const action=b.dataset.action;if(action==='NO_PROCEDE'&&!confirm('¿Registrar que no procede? Se conservará el historial.'))return;
    const args={p_id:r.id,p_revision:r.revision,p_action:action,p_comunicacion:$('#v742Comm',form)?.value||null,p_escrito:$('#v742Written',form)?.checked||false,p_ref:$('#v742Ref',form)?.value||null,p_programada:$('#v742Schedule',form)?.value||null,p_observacion:$('#v742Obs',form)?.value||null,p_realizada:$('#v742Done',form)?.value||null};
@@ -128,7 +148,7 @@
   const pane=$('#v742Events',form);
   try{const events=await rpc('v742_history',{p_id:r.id});if(!active(token)||!pane.isConnected)return;
    pane.innerHTML='<p class="muted">'+esc(r.id)+' · '+esc(r.estudiante)+' · '+esc(r.actividad)+'</p>'+events.map(e=>'<div class="v742-event"><b>'+esc(status[e.nuevo?.estado]||e.evento)+'</b><div>'+esc(e.actor_nombre)+' · '+esc(new Date(e.ocurrido_en).toLocaleString('es-EC',{timeZone:'America/Guayaquil'}))+'</div><p>'+esc(e.nuevo?.observacion||e.nuevo?.peticion||'')+'</p></div>').join('')+'<button id="v742AuditDownload" type="button">Descargar expediente JSON</button>';
-   $('#v742AuditDownload',form).onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({solicitud:r,eventos:events},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='UEBRA_mejora_'+r.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
+   $('#v742AuditDownload',form).onclick=async()=>{let publicacion=null;try{publicacion=await rpc('v744_audit',{p_student:r.student_id,p_term:r.trimestre,p_target:r.objetivo==='PROYECTO'?'P:'+r.asignatura_key:'I:'+r.grade_id});}catch(_){ }if(!active(token)||!pane.isConnected)return;const u=URL.createObjectURL(new Blob([JSON.stringify({solicitud:r,eventos:events,publicacion},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='UEBRA_mejora_'+r.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
   }catch(e){if(active(token)&&pane.isConnected)message(pane,e.message,true);}
   form.scrollIntoView({block:'start',behavior:'smooth'});
  }
