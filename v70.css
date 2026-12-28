@@ -113,3 +113,19 @@
  #v70Dialog .v70table{max-height:60dvh}
  #v70Dialog .v70table thead th.v70skill{min-width:190px;width:205px;max-width:235px}
 }
+
+/* R15 — accesos de tutoría y registro de recomendaciones. */
+#v70Dialog .v70quick{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+#v70Dialog .v70quick button{background:#f0f5fa;border:1px solid #c8d7e5;color:#173a5f;min-height:42px;font-weight:700}
+#v70Dialog .v70quick button[aria-pressed=true]{background:#173a5f;color:white;border-color:#173a5f;box-shadow:inset 0 -3px #b59a53}
+#v70Dialog .v70-status-write{background:#e8f4ed!important;border-left-color:#2b7650!important;color:#18563b!important}
+#v70Dialog .v70-status-read{background:#fff5df!important;border-left-color:#aa7720!important;color:#69480d!important}
+#v70Dialog .v70notes textarea{min-height:86px;resize:vertical;width:100%;font:inherit;line-height:1.45}
+#v70Dialog .v70notes textarea:not(:disabled){background:#fff;color:#142b40;border-color:#9db5cb}
+@media(max-width:700px){
+ #v70Dialog .v70quick button{flex:1 1 140px;white-space:normal}
+ #v70Dialog .v70notes table{min-width:0;width:100%;table-layout:fixed}
+ #v70Dialog .v70notes th:first-child{width:38%;min-width:0;max-width:none;overflow-wrap:anywhere;font-size:.78rem}
+ #v70Dialog .v70notes td{min-width:0}
+ #v70Dialog .v70notes textarea{min-width:0;min-height:110px;font-size:.9rem}
+}
