@@ -25,19 +25,20 @@ function classify(row){
  if(reviewStates.has(state))return {bucket:'review',label:({'ENVIADA':'Entregada · En Área','REENVIADA':'Reenviada · En Área','EN_REVISION_AREA':'En revisión de Área','REVISADA_AREA':'Revisada por Área','EN_VICERRECTORADO':'Pendiente en Vicerrectorado'})[state],tone:'blue'};
  return {bucket:'unknown',label:'Estado por verificar'+(state?' · '+state:''),tone:'neutral'};
 }
-function summarize(courses,rows,{year,trimester,jornada=''}={}){
+function summarize(courses,rows,{year,trimester,month=null,jornada=''}={}){
  if(!Array.isArray(courses)||!Array.isArray(rows))throw Error('Respuesta incompleta del reporte.');
  const groups=new Map(),shift=norm(jornada);
  for(const c of courses){
   if(!c?.nombre||!c?.jornada)throw Error('Catálogo de grados incompleto.');
   if(shift&&norm(c.jornada)!==shift)continue;
+  if(month ? gradeRank(c.nombre)>1 : gradeRank(c.nombre)<=1)continue;
   const k=key(c.nombre,c.jornada);
   if(!groups.has(k))groups.set(k,{key:k,curso:c.nombre,jornada:c.jornada,items:[],ids:new Map()});
  }
  let outside=0;
  for(const r of rows){
   if(!r?.curso||!r?.jornada||!r?.asignatura||!r?.teacher_id)throw Error('El reporte no incluye todos los campos necesarios.');
-  if(String(r.anio_lectivo)!==String(year)||Number(r.trimestre)!==Number(trimester))throw Error('El reporte devolvió obligaciones de otro período.');
+  if(String(r.anio_lectivo)!==String(year)||(month?String(r.periodo_planificacion)!=='MES '+month||r.trimestre!==null:Number(r.trimestre)!==Number(trimester)))throw Error('El reporte devolvió obligaciones de otro período.');
   if(shift&&norm(r.jornada)!==shift)continue;
   const g=groups.get(key(r.curso,r.jornada));
   if(!g){outside++;continue}
@@ -81,7 +82,7 @@ function detailHtml(g){
  return listings.filter(([b])=>g.items.some(r=>r.bucket===b)).map(([bucket,label])=>{
   const list=g.items.filter(r=>r.bucket===bucket);
   return '<section class="v745-detail-group"><h4>'+h(label)+' <span>'+list.length+'</span></h4><ul>'+list.map(itemHtml).join('')+'</ul></section>';
- }).join('')||'<p class="v745-muted">No hay obligaciones de planificación configuradas para este grado y trimestre.</p>';
+ }).join('')||'<p class="v745-muted">No hay obligaciones de planificación configuradas para este grado y período.</p>';
 }
 function cardHtml(g,i){
  const st=status(g),pct=n=>g.total?n/g.total*100:0,unresolved=g.items.filter(r=>r.bucket==='pending'||r.bucket==='unknown');
@@ -100,7 +101,7 @@ function contentHtml(report,filter='all'){
   '<div class="v745-grid">'+report.groups.map((g,i)=>visible(g,filter)?cardHtml(g,i):'').join('')+'</div>'+
   (!report.groups.some(g=>visible(g,filter))?'<p class="v745-muted v745-empty">No hay grados para este filtro.</p>':'');
 }
-async function loadReport(client,{year,trimester,jornada='',isAdmin}){
+async function loadReport(client,{year,trimester,month=null,jornada='',isAdmin}){
  // La RPC existente es administrativa. No se amplía su permiso ni se leen
  // obligaciones institucionales en una sesión de Vicerrectorado sin ese rol.
  if(!isAdmin)throw Error('El control integral requiere acceso a Reportes institucionales (Administración).');
@@ -123,18 +124,19 @@ async function loadReport(client,{year,trimester,jornada='',isAdmin}){
  const factoryCourses=()=>{let q=client.from('courses').select('id,nombre,jornada',{count:'exact'}).eq('activo',true);if(jornada)q=q.eq('jornada',jornada);return q.order('id')};
  // Filtrar en el servidor por periodo y no por estado: incluye obligaciones
  // sin presentar y devueltas, además de las que llegaron a Vicerrectorado.
- const factoryReport=()=>{let q=client.rpc('admin_planning_report',{p_anio_lectivo:year,p_trimestre:trimester,p_teacher_id:null,p_course_id:null,p_estado:null},{count:'exact'}).select('planning_id,teacher_id,docente,course_id,curso,jornada,asignatura,periodo_planificacion,anio_lectivo,trimestre,estado,version_actual,situacion_entrega');
+ const factoryReport=()=>{let q=client.rpc('admin_planning_report',{p_anio_lectivo:year,p_trimestre:month?null:trimester,p_teacher_id:null,p_course_id:null,p_estado:null},{count:'exact'}).select('planning_id,teacher_id,docente,course_id,curso,jornada,asignatura,periodo_planificacion,anio_lectivo,trimestre,estado,version_actual,situacion_entrega');
   if(jornada)q=q.eq('jornada',jornada);
+  if(month)q=q.eq('periodo_planificacion','MES '+month);
   return q.order('curso').order('jornada').order('teacher_id').order('asignatura').order('periodo_planificacion').order('planning_id');
  };
  const [courses,rows]=await Promise.all([readAll(factoryCourses),readAll(factoryReport)]);
- return summarize(courses,rows,{year,trimester,jornada});
+ return summarize(courses,rows,{year,trimester,month,jornada});
 }
 async function mount(host,options){
  if(!host)return;
  let request=0,report=null,filter='all';
  const current=()=>host.isConnected&&options.live();
- host.innerHTML='<div class="v745-head"><div><h3>Control de entrega por grado</h3><p>Obligaciones de planificación del trimestre seleccionado.</p></div><button type="button" data-v745-reload>Actualizar avance</button></div><div data-v745-body aria-live="polite"></div>';
+ host.innerHTML='<div class="v745-head"><div><h3>Control de entrega por grado</h3><p>'+(options.month?'Obligaciones mensuales de Inicial · '+h(options.monthlyLabel):'Obligaciones trimestrales de Preparatoria a BGU.')+'</p></div><button type="button" data-v745-reload>Actualizar avance</button></div><div data-v745-body aria-live="polite"></div>';
  const body=host.querySelector('[data-v745-body]'),reload=host.querySelector('[data-v745-reload]');
  function render(){
   if(!current()||!report)return;
