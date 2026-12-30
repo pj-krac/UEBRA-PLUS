@@ -147,13 +147,13 @@ async function readWatchMiee(c,item,t,roster,d,gm,ok){
  if(cm.size!==rr.length||cm.size!==roster.length||roster.some(st=>!cm.has(st.id)))throw Error('La nómina MIEE cambió. Actualiza el seguimiento.');
  const headers=['Estudiante',...d.items.map(i=>{
   const c=classes.get(i.id),valid=c?.revision>0&&c.fecha_confirmada===i.fecha&&Number(c.parcial)>=1&&Number(c.parcial)<=3&&['F','S'].includes(c.naturaleza);
-  return (valid?'P'+c.parcial+' · '+(c.naturaleza==='F'?'Formativa':'Sumativa')+' · ':'Por clasificar · ')+i.nombre+' · '+(i.fecha||'')+' (definitiva)';
+  return (i.excluido_calculo?'Histórico · no cuenta · ':valid?'P'+c.parcial+' · '+(c.naturaleza==='F'?'Formativa':'Sumativa')+' · ':'Por clasificar · ')+i.nombre+' · '+(i.fecha||'')+(i.excluido_calculo?' (histórico, no cuenta)':'')+' (definitiva)';
  })];
  const elemental=mode.nivel==='ELEMENTAL';
- headers.push('Parcial 1','Parcial 2',elemental?'Parcial 3':'Parcial 3 · Sumativa',...(elemental?['Equivalencia']:['P3 · Formativas','Formativa P1–P3','Aporte 70 %','Aporte 30 %']),'Trimestral');
+ headers.push('Parcial 1','Parcial 2',elemental?'Parcial 3':V732.projectOnly(mode,t)?'P3 · Proyecto':'Parcial 3 · Sumativa',...(elemental?['Equivalencia']:['P3 · Formativas','Formativa P1–P3','Aporte 70 %','Aporte 30 %']),'Trimestral');
  const vals=roster.map(st=>{const x=cm.get(st.id);return [st.nombre,...d.items.map(i=>gm.get(st.id+'|'+i.id)?.efectiva??null),x.p1??null,x.p2??null,x.p3??null,...(elemental?[x.equivalencia??null]:[x.p3_formativa??null,x.formativa??null,x.ponderado_f??null,x.ponderado_s??null]),x.total??null]});
  const counters=['p1','p2','p3','total'].map((k,i)=>progress(roster.filter(st=>has(cm.get(st.id)[k])).length,roster.length,['P1 calculado','P2 calculado','P3 calculado','Trimestre calculado'][i])).join('');
- return {headers,vals,counters,elemental};
+ return {headers,vals,counters,elemental,soloProyecto:V732.projectOnly(mode,t)};
 }
 function qualitativeTeacherNames(s,g){
  const n=Number(g.grupo);return teacherNames(s,k=>n<=3?(k==='TUTORIA'||k==='DOCENTE DE AULA'||k.startsWith('CURRICULO INTEGRADOR')||k.startsWith('AMBITOS DE APRENDIZAJE')):n<=6?(k==='ECA'||k==='EDUCACION CULTURAL Y ARTISTICA'):k==='EDUCACION FISICA');
@@ -218,12 +218,12 @@ window.v72TeacherWatch=async function(){
         assertLive(ok);if(!Array.isArray(d?.items)||!Array.isArray(d?.grades)||!Array.isArray(d?.components))throw Error('Respuesta de calificaciones incompleta');
         const cm=new Map(d.components.map(x=>[x.id,x])),gm=new Map(d.grades.map(x=>[x.student_id+'|'+x.grade_item_id,x]));
         if(roster.some(st=>!cm.has(st.id)))throw Error('La nómina cambió. Actualiza el seguimiento.');
-        const inputCount=roster.reduce((sum,st)=>sum+d.items.filter(i=>has(gm.get(st.id+'|'+i.id)?.nota)).length,0),total=roster.length*d.items.length;
+        const applicable=d.items.filter(i=>i.excluido_calculo!==true),inputCount=roster.reduce((sum,st)=>sum+applicable.filter(i=>has(gm.get(st.id+'|'+i.id)?.nota)).length,0),total=roster.length*applicable.length;
         const miee=await readWatchMiee(c,item,t,roster,d,gm,ok);assertLive(ok);
         if(miee){
-         detail.innerHTML='<h3>'+esc(item.name)+' · T'+t+'</h3><p class="muted">MIEE · '+(miee.elemental?'Elemental: promedio de tres parciales':'Media, Superior y BGU: formativa 70 % / sumativa 30 %')+' · Las valoraciones pendientes no se convierten en cero.</p><div class="v72-actions">'+progress(inputCount,total,'insumos calificados')+miee.counters+'</div>'+table(miee.headers,miee.vals);
+         detail.innerHTML='<h3>'+esc(item.name)+' · T'+t+'</h3><p class="muted">MIEE · '+(miee.elemental?'Elemental: promedio de tres parciales':miee.soloProyecto?'Media, Superior y BGU: formativa 70 % / proyecto 30 %':'Media, Superior y BGU: formativa 70 % / sumativa 30 %')+' · Las valoraciones pendientes no se convierten en cero.</p><div class="v72-actions">'+progress(inputCount,total,'insumos calificados')+miee.counters+'</div>'+table(miee.headers,miee.vals);
         }else{
-         const headers=['Estudiante',...d.items.map(i=>i.nombre+' · '+(i.fecha||'')+' (definitiva)'),'Formativa',...(d.optional?[]:['Aporte propio','Sumativa']),'Trimestral'];
+         const headers=['Estudiante',...d.items.map(i=>i.nombre+' · '+(i.fecha||'')+(i.excluido_calculo?' (histórico, no cuenta)':'')+' (definitiva)'),'Formativa',...(d.optional?[]:['Aporte propio','Sumativa']),'Trimestral'];
          const vals=roster.map(st=>{const x=cm.get(st.id);return [st.nombre,...d.items.map(i=>{const g=gm.get(st.id+'|'+i.id);return g?.efectiva??g?.nota}),x.formativa,...(d.optional?[]:[x.aporte_propio,x.sumativa]),x.total]});
          detail.innerHTML='<h3>'+esc(item.name)+' · T'+t+'</h3><div class="v72-actions">'+progress(inputCount,total,'insumos calificados')+(d.optional?'':progress(roster.filter(st=>has(cm.get(st.id)?.aporte_propio)).length,roster.length,'aportes propios registrados'))+'</div>'+table(headers,vals);
         }

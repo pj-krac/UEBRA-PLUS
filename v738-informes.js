@@ -66,7 +66,7 @@ const V738=(()=>{
   const combined=model.p==='term'&&elemental(c)&&model.motor;
   const numericTerm=model.p==='term'&&!elemental(c)&&model.motor;
   const table=(head,body)=>'<table class="r8table"><thead><tr>'+head.map(x=>'<th>'+escape(x)+'</th>').join('')+'</tr></thead><tbody>'+body.map(r=>'<tr>'+r.map(x=>'<td>'+escape(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
-  const h=model.p!=='term'?['Asignatura','Valoración']:combined?['Asignatura','P1','P2','P3','Trimestre']:numericTerm?['Asignatura','Formativa P1–P3 /10','Sumativa /10','Trimestre /10']:['Asignatura','Trimestre'];
+  const h=model.p!=='term'?['Asignatura','Valoración']:combined?['Asignatura','P1','P2','P3','Trimestre']:numericTerm?['Asignatura','Formativa P1–P3 /10',model.soloProyecto?'Proyecto /10':'Sumativa /10','Trimestre /10']:['Asignatura','Trimestre'];
   const body=rows.map(r=>model.p!=='term'?[r.name,score(r.value)+(elemental(c)&&val(r.value)!==null&&val(r.value)>=1?' · '+code(r.value):'')]:combined?[r.name,score(r.p1),score(r.p2),score(r.p3),score(r.value)+(val(r.value)!==null?' · '+(r.equivalence||code(r.value)):'')]:numericTerm?[r.name,score(r.formativa),score(r.sumativa),score(r.value)]:[r.name,elemental(c)&&val(r.value)!==null?score(r.value)+' · '+(model.motor?(r.equivalence||code(r.value)):uebraQualitativeGrade(r.value)):score(r.value)]);
   const specials=meta.specials||[];
   const date=model.calendar?fmtDate(model.calendar['p'+(model.p==='p1'?1:model.p==='p2'?2:1)+'_inicio'])+' – '+fmtDate(model.calendar['p'+(model.p==='p1'?1:model.p==='p2'?2:3)+'_fin']):'';
@@ -112,6 +112,7 @@ const V738=(()=>{
    }
    const eligible=states.filter(x=>x.state.elegible),active=eligible.filter(x=>x.state.activo);
    model.motor=active.length>0&&active.length===eligible.length;
+   model.soloProyecto=active.length>0&&active.every(x=>x.state.modelo_sumativo==='SOLO_PROYECTO');
    if(p!=='term'&&!model.motor)throw Error('Los informes por parcial requieren el motor MIEE activo en este curso y trimestre.');
    if(active.length&&active.length!==eligible.length)throw Error('Activación inconsistente. Revise la configuración del curso.');
    if(model.motor){model.calendar=active[0].state.calendario;

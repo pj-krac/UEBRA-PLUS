@@ -37,12 +37,15 @@
  function evaluate(l,inputs,project,policy='PROMEDIO_SIMPLE'){
   if(!['ELEMENTAL','NUMERIC'].includes(l))return {status:'NO_APLICA',total:null};
   if(!Array.isArray(inputs))throw Error('Lista de evidencias inválida');
+  // Modelo de simulación T2/T3 solo para Media, Superior y BGU. Elemental mantiene su modelo. El cálculo oficial sigue en Supabase.
+  const projectOnly=l==='NUMERIC'&&policy==='SOLO_PROYECTO',weighted=l==='NUMERIC';
   const issues=[], seen=new Set(), groups={1:[],2:[],3:[]},form=[],sum=[],f3=[],other=[];
   let p3form=0,otherSum=0;
   for(const it of inputs){
    const p=Number(it.partial),k=it.kind,id=String(it.id??'');
    if(!id||seen.has(id)){issues.push('Evidencia duplicada o sin identificador');continue}seen.add(id);
    if(!kindAllowed(l,p,k)){issues.push('Insumo sin clasificación válida');continue}
+   if(projectOnly&&k==='S')continue; // Los aportes sumativos anteriores se conservan, pero no intervienen.
    if(it.review){issues.push('Mejora o evidencia por revisar');continue}
    let score;
    try{score=cents(it.score)}catch(e){issues.push(e.message);continue}
@@ -56,17 +59,17 @@
   else {groups[3].push(proj);sum.push(proj)}
   if(!groups[1].length)issues.push('Sin aportes de P1');
   if(!groups[2].length)issues.push('Sin aportes de P2');
-  if(!otherSum)issues.push('Sin otra valoración sumativa');
+  if(!projectOnly&&!otherSum)issues.push('Sin otra valoración sumativa');
   if(l==='ELEMENTAL'&&!p3form)issues.push('Sin aporte formativo de P3');
   const p1=avg(groups[1]),p2=avg(groups[2]),f=avg(form),exam=avg(other);
   const institutional=l==='NUMERIC'&&policy==='INSTITUCIONAL';
-  const s=institutional?(proj===null||exam===null?null:Math.floor((proj+2*exam)/3)):avg(sum);
-  const p3=l==='ELEMENTAL'?avg(groups[3]):s;
-  const weightedProject=institutional&&proj!==null&&exam!==null?Math.floor(proj/10):null;
+  const s=projectOnly?proj:institutional?(proj===null||exam===null?null:Math.floor((proj+2*exam)/3)):avg(sum);
+  const p3=l==='ELEMENTAL'&&!projectOnly?avg(groups[3]):s;
+  const weightedProject=projectOnly&&proj!==null?Math.floor(proj*30/100):institutional&&proj!==null&&exam!==null?Math.floor(proj/10):null;
   const weightedExam=institutional&&proj!==null&&exam!==null?Math.floor(exam/5):null;
-  const weightedF=l==='NUMERIC'&&f!==null?Math.floor(f*70/100):null;
-  const weightedS=l==='NUMERIC'&&s!==null?(institutional?weightedProject+weightedExam:Math.floor(s*30/100)):null;
-  const bruto=issues.length?null:l==='ELEMENTAL'?avg([p1,p2,p3]):weightedF+weightedS;
+  const weightedF=weighted&&f!==null?Math.floor(f*70/100):null;
+  const weightedS=weighted&&s!==null?(institutional?weightedProject+weightedExam:Math.floor(s*30/100)):null;
+  const bruto=issues.length?null:!weighted?avg([p1,p2,p3]):weightedF+weightedS;
   const total=bruto===null?null:Math.max(100,bruto);
   return {status:issues.length?'PENDIENTE':'SIMULACION_COMPLETA',p1:val(p1),p2:val(p2),p3:val(p3),p3Formativa:val(avg(f3)),otrasSumativas:val(exam),ponderadoProyecto:val(weightedProject),ponderadoExamen:val(weightedExam),formativa:val(f),sumativa:val(s),ponderadoF:val(weightedF),ponderadoS:val(weightedS),total:val(total),totalBruto:val(bruto),ajusteMinimo:bruto!==null&&bruto<100,equivalencia:l==='ELEMENTAL'&&total!==null?elementalCode(val(total)):null,issues:[...new Set(issues)]};
  }

@@ -1,4 +1,4 @@
-/* UEBRA+ V70.11 / R15 — Permisos de tutoría alineados con RPC, sin alterar cierres ni calificaciones. */
+/* UEBRA+ V70.12 — Corrección explícita de destrezas con revisión e historial; conserva cierres y permisos. */
 (()=>{
 'use strict';
 const app=document.querySelector('#app'),gradeSection=document.querySelector('#calificaciones');
@@ -14,7 +14,7 @@ const school='UNIDAD EDUCATIVA BENJAMÍN RAMÍREZ ARTEAGA';
 const day=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Guayaquil',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
 const rpc=async(n,p={})=>{if(!navigator.onLine||!profile?.activo)throw Error('Se requiere una sesión activa y conexión a internet.');const owner=profile.id;const r=await sb.rpc(n,p);if(profile?.id!==owner)throw Error('La sesión cambió');if(r.error)throw Error(r.error.message);return r.data};
 const d=document.createElement('section');d.id='v70Dialog';d.setAttribute('aria-label','Inicial y Preparatoria');
-d.innerHTML='<div class="v70head"><div><small>UEBRA+ · V70.11</small><h2>Inicial y Preparatoria</h2></div><button type="button" data-v="close" aria-label="Volver a Calificaciones">← Calificaciones</button></div><div class="v70body"><div class="v70fixed"><p data-v="status" role="status" aria-live="polite"></p><div data-v="filters"></div><div data-v="toolbar"></div></div><div data-v="content"></div></div>';
+d.innerHTML='<div class="v70head"><div><small>UEBRA+ · V70.12</small><h2>Inicial y Preparatoria</h2></div><button type="button" data-v="close" aria-label="Volver a Calificaciones">← Calificaciones</button></div><div class="v70body"><div class="v70fixed"><p data-v="status" role="status" aria-live="polite"></p><div data-v="filters"></div><div data-v="toolbar"></div></div><div data-v="content"></div></div>';
 
 const e=k=>d.querySelector('[data-v="'+k+'"]'), status=t=>{e('status').textContent=t};
 const fixed=d.querySelector('.v70fixed');
@@ -40,7 +40,7 @@ const groupRows=g=>data.catalogo.filter(x=>Number(x.grupo)===g);
 const groups=()=>[...new Map(data.catalogo.filter(x=>data.curso.lectura.includes(Number(x.grupo))).map(x=>[Number(x.grupo),x])).values()];
 const locked=()=>data?.cierres?.find(x=>Number(x.trimestre)===term)?.bloqueado!==false;
 const writable=()=>!!data&&!locked()&&(group===-1?data.socioWritable===true&&!socioError:group>=0&&data.curso.escritura.includes(group));
-const options=(value,disabled=false)=>'<option value="">—</option>'+grades.map(g=>'<option '+(g===value?'selected ':'')+'value="'+g+'">'+g+'</option>').join('');
+const options=(value,disabled=false)=>'<option value="" '+(value?'':'selected')+'>— Sin valorar</option>'+grades.map(g=>'<option '+(g===value?'selected ':'')+'value="'+g+'">'+g+'</option>').join('');
 const isAdmin=()=>data?.curso?.admin===true;
 const full=()=>data?.curso?.lectura?.includes(0)&&(adminWorkspace||data?.curso?.tutor===true);
 const sorted=res=>({...res,estudiantes:[...res.estudiantes].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es')||a.id.localeCompare(b.id))});
@@ -85,7 +85,7 @@ function suggestion(id,t,g,draft,annual=false){
 // Valoración calculada, nunca una entrada editable. Los blancos no son cero.
 function referenceHtml(r){return r.letter?'<strong>'+h(r.letter)+'</strong><small>'+r.count+'/'+r.expected+' valoradas</small>':'<small>Sin notas</small>'}
 function summaryField(s,annual){const f=annual?'annual':'summary';return '<td class="v70summary"><div data-ref="'+f+'">'+referenceHtml(suggestion(s.id,term,group,undefined,annual))+'</div></td>'}
-function rowDraft(row){const n={};row.querySelectorAll('[data-item]').forEach(s=>{if(s.value)n[s.dataset.item]=s.value});return n}
+function rowDraft(row,previous){return V70Calc.draftNotes(previous||{},[...row.querySelectorAll('[data-item]')].map(s=>[s.dataset.item,s.value]))}
 function updateReferences(row,notes){for(const f of ['summary','annual']){const label=row.querySelector('[data-ref="'+f+'"]');if(label)label.innerHTML=referenceHtml(suggestion(row.dataset.student,term,group,notes,f==='annual'))}}
 // Se conserva el código curricular y la descripción íntegra del catálogo.
 function skillText(value){return sieeReferenceHeader(value)}
@@ -234,7 +234,7 @@ function render(){if(!valid()||!data)return;dirty.clear();const w=e('workspace')
  }).join('');
  const hdr=socioView?(socioError?'<th>Configuración no disponible</th>':skills.map(k=>'<th title="'+h(k.habilidad)+'">'+h(k.habilidad)+'</th>').join('')+'<th>Valoración</th><th>Comportamiento</th>'):group===0?'<th>Recomendaciones</th>':cat.map(c=>'<th scope="col" class="v70skill" title="'+h(skillText(c.descripcion))+'">'+h(skillText(c.descripcion))+'</th>').join('')+'<th>Promedio automático</th>'+(term===3?'<th>Promedio anual</th>':'');
  e('toolbar').innerHTML=(full()?'<div class="v70quick" aria-label="Accesos de tutoría"><button type="button" data-v-group="-1" aria-pressed="'+(group===-1)+'">Acompañamiento Integral</button><button type="button" data-v-group="0" aria-pressed="'+(group===0)+'">Recomendaciones del docente</button></div>':'')+'<div class="v70actions">'+(write?'<button class="primary" data-v="save" disabled>Guardar cambios</button>':'')+(group!==0?'<button data-v="excel">Descargar Excel institucional</button><button data-v="siee">Descargar SIEE</button>':'')+'<button data-v="reload">Actualizar</button>'+(full()?'<button type="button" data-v="jump-docs">Informes de aprendizaje ↓</button>':'')+'<span data-v="progress"></span></div>'+
-  (group>0?'<p class="muted">Registra las valoraciones de cada destreza y guarda. El sistema calcula el promedio automáticamente; las destrezas sin nota no cuentan.</p>':socioView?'<p class="muted">S = Siempre · F = Frecuentemente · O = Ocasionalmente · N = Nunca. '+h(socioError||'La valoración y el comportamiento se calculan automáticamente; no participan en el promedio curricular.')+'</p>':'')+
+  (group>0?'<p class="muted">Registra las valoraciones de cada destreza y guarda. El sistema calcula el promedio automáticamente; las destrezas sin nota no cuentan. Para corregir una valoración registrada por error, elige «Sin valorar» y confirma al guardar.</p>':socioView?'<p class="muted">S = Siempre · F = Frecuentemente · O = Ocasionalmente · N = Nunca. '+h(socioError||'La valoración y el comportamiento se calculan automáticamente; no participan en el promedio curricular.')+'</p>':'')+
   '<div class="v70tools"><label>Buscar estudiante<input type="search" data-v="search" placeholder="Escribe nombres o apellidos" autocomplete="off"></label><span data-v="shown" aria-live="polite"></span>'+(group===0?'':'<div class="v70scroll"><button type="button" data-v="left" aria-label="Ver columnas anteriores">← Anterior</button><button type="button" data-v="right" aria-label="Ver columnas siguientes">Siguiente →</button>'+(group>0?'<button type="button" data-v="end">Promedio →</button>':'')+'</div>')+'</div>';
  w.innerHTML='<div class="v70table'+(group===0?' v70notes':'')+'" tabindex="0" aria-label="Registro de calificaciones, desplazable"><table><thead><tr><th>Estudiante</th>'+hdr+'</tr></thead><tbody>'+drows+'</tbody></table></div>'+
   (full()?'<section class="v70docs"><h3>Informes de aprendizaje</h3><label>Estudiante<select data-v="student"><option value="">Todo el grado</option>'+data.estudiantes.map(s=>'<option value="'+h(s.id)+'">'+h(s.nombre)+'</option>').join('')+'</select></label><div class="v70actions"><button data-v="reports">Imprimir / Guardar PDF</button></div>'+
@@ -271,7 +271,7 @@ function change(ev){if(!valid()||!writable()||busy)return;const row=ev.target.cl
   if(changes.length)dirty.set(sid,changes);else dirty.delete(sid);progress();return
  }
  const previous=record(sid,term,group),n={student_id:sid,revision:previous?.revision??0,notas:{},resumen:'',anual:'',recomendacion:''};
- n.notas=rowDraft(row);if(group>0){updateReferences(row,n.notas);n.resumen=suggestion(sid,term,group,n.notas).letter||'';if(term===3)n.anual=suggestion(sid,term,group,n.notas,true).letter||'';}
+ n.notas=rowDraft(row,previous?.notas);if(group>0){n.borrar_notas=V70Calc.removedKeys(previous?.notas,n.notas);updateReferences(row,n.notas);n.resumen=suggestion(sid,term,group,n.notas).letter||'';if(term===3)n.anual=suggestion(sid,term,group,n.notas,true).letter||'';}
  n.recomendacion=row.querySelector('[data-note]')?.value||'';
  const oldNotes=previous?.notas||{};const identical=Object.keys(n.notas).length===Object.keys(oldNotes).length&&Object.keys(n.notas).every(k=>n.notas[k]===oldNotes[k])&&n.recomendacion===(previous?.recomendacion||'');
  if(identical)dirty.delete(sid);else dirty.set(sid,n);progress();
@@ -280,6 +280,10 @@ function progress(){if(e('progress'))e('progress').textContent=dirty.size?dirty.
 function disable(v){busy=v;for(const b of d.querySelectorAll('button,select,input,textarea')){if(v){b.dataset.v70WasDisabled=b.disabled?'1':'0';b.disabled=true}else if(b.dataset.v70WasDisabled!==undefined){b.disabled=b.dataset.v70WasDisabled==='1';delete b.dataset.v70WasDisabled}}progress()}
 async function save(){if(!valid()||busy||!dirty.size||!writable())return;
  const cid=course,tr=term,g=group;const payload=g===-1?[...dirty.values()].flat():[...dirty.values()];
+ if(g>0){
+  const cleared=payload.filter(x=>x.borrar_notas?.length),total=cleared.reduce((n,x)=>n+x.borrar_notas.length,0);
+  if(total&&!confirm('¿Quitar '+total+' valoración(es) de '+cleared.length+' estudiante(s)? Solo se dejarán sin valorar las destrezas seleccionadas. El promedio se actualizará y el historial conservará las valoraciones anteriores.'))return;
+ }
  let confirmed=false;disable(true);status('Guardando en el servidor…');
  try{const r=await (g===-1?rpc('v706_save_socio',{p_course_id:cid,p_trimestre:tr,p_changes:payload}):rpc('v70_save',{p_course_id:cid,p_trimestre:tr,p_grupo:g,p_changes:payload}));if(!valid())return;if(r?.ok!==true||r.guardados!==payload.length)throw Error('El servidor no confirmó el lote');confirmed=true;dirty.clear();
  const refreshed=await readCourse(cid);if(!valid())return;setData(refreshed);disable(false);render();status('✓ Cambios guardados correctamente.');}

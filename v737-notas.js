@@ -35,7 +35,7 @@ const V737=(()=>{
   input.addEventListener('input',validate);input.addEventListener('change',validate);validate();
  }
  function form(a,t,m,head,card,items,project){
-  const p=selected(a,t,m),ps=calendar(m,t),date=card.querySelector('#gradeDate'),add=card.querySelector('#gradeAdd');
+  const soloProyecto=V732.projectOnly(m,t),p=selected(a,t,m),ps=calendar(m,t),date=card.querySelector('#gradeDate'),add=card.querySelector('#gradeAdd');
   limitDate(date,range(a,t,m));
   if(!m.activo)return;
   head.classList.add('v737-head');card.classList.add('v737-entry');
@@ -45,17 +45,17 @@ const V737=(()=>{
    const b=btn(bar,'',()=>{if(add.disabled&&add.textContent==='Creando…')return;if(gradeAssignment!==a||gradeTrimester!==t||r.parcial===p)return;if(card.querySelector('#gradeName').value.trim()&&!confirm('Hay un insumo sin crear. ¿Cambiar de parcial?'))return;choose(a,t,r.parcial);void renderGradeWorkspace()},r.parcial===p?'v737-part active':'v737-part');
    b.setAttribute('aria-pressed',String(r.parcial===p));
    el('strong',b,'Parcial '+r.parcial);el('small',b,rangeText(r));
-   el('small',b,r.parcial<=2?'Formativa':'Formativa y sumativa');
+   el('small',b,r.parcial<=2?'Formativa':soloProyecto?'Formativa y proyecto':'Formativa y sumativa');
   }
   if(!p){el('p',head,'Selecciona un parcial para registrar notas.','muted');card.hidden=true;items.hidden=true;project.hidden=true;return}
-  card.querySelector('h3').textContent=p<3?'Nuevo aporte formativo · Parcial '+p:'Nuevo aporte · Parcial 3';
-  card.querySelector('p').textContent='Fecha de la actividad: '+rangeText(range(a,t,m))+'.'+(p===3?(m.nivel==='ELEMENTAL'?' Formativas, sumativas y proyecto: cada aporte cuenta en el promedio de P3.':' Las formativas de P3 cuentan en el 70 %. El examen y el proyecto integran el 30 % sumativo.'):'');
+  card.querySelector('h3').textContent=p<3||soloProyecto?'Nuevo aporte formativo · Parcial '+p:'Nuevo aporte · Parcial 3';
+  card.querySelector('p').textContent='Fecha de la actividad: '+rangeText(range(a,t,m))+'.'+(p===3?(m.nivel==='ELEMENTAL'?' Formativas, sumativas y proyecto: cada aporte cuenta en el promedio de P3.':soloProyecto?' Las formativas de P3 cuentan en el 70 %. El proyecto es la única sumativa y vale el 30 %.':' Las formativas de P3 cuentan en el 70 %. El examen y el proyecto integran el 30 % sumativo.'):'');
   V740.mountTeacher(head,a,t,p,m);
   const host=card.querySelector('.grade-form'),lab=el('label',host,'Naturaleza'),sel=el('select',lab);sel.id='v732Nature';
-  const opts=p<3?[['F','Formativa']]:[['','Selecciona el tipo de evaluación'],['F','Formativa'],['S','Sumativa']];
+  const opts=p<3||soloProyecto?[['F','Formativa']]:[['','Selecciona el tipo de evaluación'],['F','Formativa'],['S','Sumativa']];
   for(const [k,v] of opts)el('option',sel,v).value=k;
   lab.hidden=opts.length===1;
-  if(p===3){
+  if(p===3&&!soloProyecto){
    const type=card.querySelector('#gradeType');
    const exam=el('option',type,'Examen');exam.value='EXAMEN';
    const other=type.querySelector('option[value="OTRO"]');if(other)other.textContent='Otro';
@@ -74,7 +74,7 @@ const V737=(()=>{
   return {p,confirmed};
  };
  async function mountItems(box,active,archived,a,t,m){
-  const p=selected(a,t,m);if(!p||!calendar(m,t)){box.replaceChildren();return}
+  const soloProyecto=V732.projectOnly(m,t),p=selected(a,t,m);if(!p||!calendar(m,t)){box.replaceChildren();return}
   const owner=profile?.id,live=()=>box.isConnected&&profile?.id===owner&&gradeAssignment===a&&gradeTrimester===t&&selected(a,t,m)===p;
   const cards=[...box.querySelectorAll(':scope > .grade-item')],byId=new Map(active.map(x=>[String(x.id),x]));
   // Never show another partial's activities while classification is loading.
@@ -88,7 +88,7 @@ const V737=(()=>{
    const groups=new Map();
    if(p===3){
     const archive=box.querySelector(':scope > details');
-    for(const [kind,name] of [['F','Evaluaciones formativas'],['S','Evaluaciones sumativas (examen u otra)']]){
+    for(const [kind,name] of [['F','Evaluaciones formativas'],['S',soloProyecto?'Sumativas anteriores · no cuentan en el trimestre':'Evaluaciones sumativas (examen u otra)']]){
      const section=el('section',null,undefined,'v740-insumo-group');el('h4',section,name);groups.set(kind,section);box.insertBefore(section,archive||null);
     }
    }
@@ -97,6 +97,11 @@ const V737=(()=>{
     const edit=card.querySelector('[data-grade-edit]'),it=byId.get(edit.dataset.gradeEdit),c=map.get(String(it?.id));
     if(!it)throw Error('Listado no conciliado');
     const s=itemState(it,c,m,t);
+    if(soloProyecto&&c?.naturaleza==='S'){
+     if(p!==3)continue;
+     it._v747Excluded=true;card.hidden=false;edit.textContent='Consultar notas';card.querySelector('[data-grade-delete]')?.remove();
+     el('p',card,'Registro histórico conservado; no interviene en el 70/30.','muted');groups.get('S')?.append(card);continue;
+    }
     if(s.confirmed&&s.p!==p)continue;
     if(s.confirmed){count++;card.hidden=false;card.querySelector('.pill')?.remove();edit.classList.add('primary');if(p===3)groups.get(c.naturaleza)?.append(card);continue}
     // Keep legacy or inconsistent dates visible for review, never auto-classify.
@@ -105,9 +110,9 @@ const V737=(()=>{
     if(!s.p||!c||c.fecha!==it.fecha)continue;
     const wrap=el('div',card,undefined,'v737-confirm');
     const kind=el('select',wrap);kind.setAttribute('aria-label','Naturaleza del insumo');
-    for(const [val,name] of (s.p<3?[['F','Formativa']]:[['','Selecciona'],['F','Formativa'],['S','Sumativa']]))el('option',kind,name).value=val;
+    for(const [val,name] of (s.p<3||soloProyecto?[['F','Formativa']]:[['','Selecciona'],['F','Formativa'],['S','Sumativa']]))el('option',kind,name).value=val;
     const save=btn(wrap,'Confirmar clasificación',async()=>{
-     if(!live()||!E.kindAllowed(m.nivel,s.p,kind.value))return;
+     if(!live()||!E.kindAllowed(m.nivel,s.p,kind.value)||(soloProyecto&&kind.value!=='F'))return;
      if(!confirm('¿Confirmas la fecha real y la clasificación de este insumo?'))return;
      save.disabled=true;try{
       const result=await rpc('v731_confirm_item',{p_item_id:it.id,p_trimestre:t,p_parcial:s.p,p_naturaleza:kind.value,p_revision:Number(c.revision)});
@@ -117,7 +122,7 @@ const V737=(()=>{
     });
    }
    msg.textContent=count+' insumo'+(count===1?'':'s');
-   for(const section of groups.values())if(!section.querySelector('.grade-item'))el('p',section,'Sin aportes registrados.','muted');
+   for(const [kind,section] of groups)if(!section.querySelector('.grade-item')){if(soloProyecto&&kind==='S')section.remove();else el('p',section,'Sin aportes registrados.','muted')}
    if(!count&&!groups.size){const empty=el('p',null,'Todavía no hay insumos en este parcial.','muted v737-empty');header.after(empty)}
    if(issues){title.textContent='Insumos por revisar ('+issues+')';box.append(review)}
    // Archived records remain accessible within their own partial; out-of-range archived records remain visible.

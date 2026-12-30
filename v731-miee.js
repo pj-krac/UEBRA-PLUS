@@ -14,20 +14,20 @@ const V731=(()=>{
   const panel=dom('details',undefined,root,'v731-simulator');dom('summary','Simular cálculo según MIEE (sin guardar notas)',panel);
   dom('p','Ingrese evidencias ficticias o valores de prueba. El resultado no se registra ni se exporta a SIEE.',panel,'muted');
   const form=dom('div',undefined,panel,'v731-fields'),level=label(form,'Subnivel','select');option(level,'ELEMENTAL','EGB Elemental (2.º–4.º)');option(level,'NUMERIC','Media, Superior y BGU');level.value=initialLevel==='ELEMENTAL'?'ELEMENTAL':'NUMERIC';
-  const policy=label(form,'Modelo sumativo (solo simulación)','select');option(policy,'PROMEDIO_SIMPLE','Promedio simple vigente');option(policy,'INSTITUCIONAL','Propuesta MIEE: proyecto 10 % + examen 20 %');
+  const policy=label(form,'Modelo sumativo (solo simulación)','select');option(policy,'SOLO_PROYECTO','T2 y T3 · solo proyecto 30 % (5.º EGB a 3.º BGU; simulación)');option(policy,'PROMEDIO_SIMPLE','Modelo anterior · promedio simple');option(policy,'INSTITUCIONAL','Modelo anterior · proyecto 10 % + examen 20 %');
   const parts=dom('div',undefined,panel,'v731-fields'),inputs=[];
   for(const [name,example] of [['P1 · formativas','7; 8'],['P2 · formativas','10; 8'],['P3 · formativas','10; 8'],['P3 · otras sumativas','9'],['P3 · proyecto','7']]){const i=label(parts,name);i.type='text';i.placeholder=example;inputs.push(i)}
   dom('small','Separe los aportes con punto y coma (7,50; 8,00). Para decimales se admite coma o punto.',panel,'muted');
   const status=dom('div',undefined,panel,'v731-result');status.setAttribute('role','status');const run=btn(panel,'Calcular simulación','primary');
   const example=btn(panel,'Cargar ejemplo del instructivo');
-  const sync=()=>{policy.disabled=level.value==='ELEMENTAL';status.replaceChildren()};level.onchange=sync;policy.onchange=sync;sync();
+  const sync=()=>{const elemental=level.value==='ELEMENTAL';policy.querySelector('option[value="INSTITUCIONAL"]').disabled=elemental;policy.querySelector('option[value="SOLO_PROYECTO"]').disabled=elemental;policy.disabled=elemental;if(elemental)policy.value='PROMEDIO_SIMPLE';inputs[3].disabled=!elemental&&policy.value==='SOLO_PROYECTO';inputs[3].parentElement.hidden=inputs[3].disabled;status.replaceChildren()};level.onchange=sync;policy.onchange=sync;sync();
   const list=s=>s.trim()?s.split(';').map(x=>x.trim()):[];
   function results(){status.replaceChildren();try{
    const e=[];let n=0;
    for(const [i,p,k] of [[0,1,'F'],[1,2,'F'],[2,3,'F'],[3,3,'S']])if(!inputs[i].disabled)for(const score of list(inputs[i].value))e.push({id:''+(++n),partial:p,kind:k,score});
    const r=E.evaluate(level.value,e,inputs[4].value,policy.value);
    const g=dom('div',undefined,status,'v73-period-grid');
-   for(const [n,v] of [['P1',r.p1],['P2',r.p2],[level.value==='ELEMENTAL'?'P3':'P3 · sumativa',r.p3],...(level.value==='NUMERIC'?[['P3 · formativas',r.p3Formativa],['Formativa · 70 %',r.ponderadoF],...(policy.value==='INSTITUCIONAL'?[['Proyecto · 10 %',r.ponderadoProyecto],['Examen / otras · 20 %',r.ponderadoExamen]]:[]),['Sumativa · 30 %',r.ponderadoS]]:[]),['Promedio calculado',r.totalBruto],['Trimestre simulado',r.total]]){const c=dom('div',undefined,g,'v73-period');dom('small',n,c);dom('strong',E.fmt(v),c)}
+   for(const [n,v] of [['P1',r.p1],['P2',r.p2],[policy.value==='SOLO_PROYECTO'?'P3 · proyecto':level.value==='ELEMENTAL'?'P3':'P3 · sumativa',r.p3],...(level.value==='NUMERIC'||policy.value==='SOLO_PROYECTO'?[['P3 · formativas',r.p3Formativa],['Formativa · 70 %',r.ponderadoF],...(policy.value==='INSTITUCIONAL'?[['Proyecto · 10 %',r.ponderadoProyecto],['Examen / otras · 20 %',r.ponderadoExamen]]:[]),[policy.value==='SOLO_PROYECTO'?'Proyecto · 30 %':'Sumativa · 30 %',r.ponderadoS]]:[]),['Promedio calculado',r.totalBruto],['Trimestre simulado',r.total]]){const c=dom('div',undefined,g,'v73-period');dom('small',n,c);dom('strong',E.fmt(v),c)}
    if(r.equivalencia)dom('p','Equivalencia Elemental: '+r.equivalencia,status,'v73-good');
    dom('p',r.issues.length?'Pendiente: '+r.issues.join(' · '):'Simulación completa. No equivale a una calificación oficial.',status,r.issues.length?'v73-warn':'v73-good');
   }catch(e){dom('p',e.message,status,'v73-warn')}}
@@ -80,25 +80,31 @@ const V731=(()=>{
   const root=dom('section',undefined,null,'card v73-transition v731-teacher');box.prepend(root);
   dom('span','V73.2 R3 · MIEE 082-A',root,'v73-eyebrow');
   dom('h3','T'+t+' · Organización por parciales',root);
-  dom('p',level==='ELEMENTAL'?'Elemental · P1 y P2 formativos; P3 formativo y sumativo.':'Media, Superior y BGU · Formativas P1, P2 y P3; sumativas y proyecto en P3.',root);
+  const ruleDescription=dom('p',level==='ELEMENTAL'?'Elemental · P1 y P2 formativos; P3 formativo y sumativo.':'Media, Superior y BGU · Formativas P1, P2 y P3; sumativas y proyecto en P3.',root);
   const state=dom('p','Consultando calendario y clasificación…',root,'v73-warn');state.setAttribute('role','status');
   const calendarHost=dom('div',undefined,root),fields=dom('div',undefined,root,'v73-tools'),selector=label(fields,'Filtrar insumos','select'),count=dom('p','',fields,'muted');
   for(const [k,n] of [['all','Todos'],['1','Parcial 1'],['2','Parcial 2'],['3','Parcial 3'],['0','Por revisar']])option(selector,k,n);
   const confirmed=new Map(),tags=new Map();
-  let ps=t===2?E.proposed:null,approved=false,serverReady=false;
+  let ps=t===2?E.proposed:null,approved=false,serverReady=false,soloProyecto=false;
   const show=()=>{let seen=0;for(const c of cards){const yes=selector.value==='all'||c.dataset.v731Partial===selector.value;c.classList.toggle('v73-filtered',!yes);if(yes)seen++}count.textContent=seen+' de '+active.length+' insumos activos. '+[...confirmed.values()].filter(x=>x.revision>0&&x.fecha_confirmada===x.fecha).length+' confirmados.'};
   selector.onchange=show;
   for(const c of cards){const id=c.querySelector('[data-grade-edit]').dataset.gradeEdit,item=byId.get(id);c.dataset.v731Partial=String(E.partial(item.fecha,ps));const tag=dom('div',undefined,c,'v731-item-controls');tags.set(id,tag)}
   function paint(){
    calendarHost.replaceChildren();calendarCards(calendarHost,ps);
    for(const [id,tag] of tags){tag.replaceChildren();const item=byId.get(id),r=confirmed.get(id),p=E.partial(item.fecha,ps),c=tag.closest('.grade-item');c.dataset.v731Partial=String(p);
+    if(soloProyecto&&r?.naturaleza==='S'){
+     item._v747Excluded=true;
+     const edit=c.querySelector('[data-grade-edit]');if(edit)edit.textContent='Consultar notas';
+     c.querySelector('[data-grade-delete]')?.remove();
+     dom('span','Sumativa anterior · excluida del cálculo trimestral',tag,'v73-tag');continue;
+    }
     const confirmedValid=r?.revision>0&&r.fecha_confirmada===item.fecha&&Number(r.parcial)===p&&E.kindAllowed(level,p,r.naturaleza);
     dom('span',!p?'Fecha por revisar':confirmedValid?'P'+p+' · '+(r.naturaleza==='F'?'Formativa':'Sumativa')+' · Confirmado':'P'+p+' · Sugerido',tag,'v73-tag'+(!p?' v73-review':''));
     if(!approved||!serverReady||!p)continue;
     if(!r) {dom('small','No confirmado en el servidor.',tag,'muted');continue}
-    const kind=label(tag,'Naturaleza','select');if(p<=2)option(kind,'F','Formativa');else{option(kind,'','Seleccione naturaleza');option(kind,'F','Formativa');option(kind,'S','Sumativa')}
+    const kind=label(tag,'Naturaleza','select');if(p<=2||soloProyecto)option(kind,'F','Formativa');else{option(kind,'','Seleccione naturaleza');option(kind,'F','Formativa');option(kind,'S','Sumativa')}
     if(confirmedValid)kind.value=r.naturaleza;
-    const save=btn(tag,confirmedValid?'Actualizar clasificación':'Confirmar clasificación');save.onclick=async()=>{if(!valid()||!E.kindAllowed(level,p,kind.value))return;save.disabled=true;
+    const save=btn(tag,confirmedValid?'Actualizar clasificación':'Confirmar clasificación');save.onclick=async()=>{if(!valid()||!E.kindAllowed(level,p,kind.value)||(soloProyecto&&kind.value!=='F'))return;save.disabled=true;
      try{const res=checked(await sb.rpc('v731_confirm_item',{p_item_id:id,p_trimestre:t,p_parcial:p,p_naturaleza:kind.value,p_revision:Number(r.revision)}));if(!valid())return;if(!res||res.grade_item_id!==id||Number(res.parcial)!==p||res.naturaleza!==kind.value)throw Error('No se confirmó el registro');
       confirmed.set(id,{id,fecha:item.fecha,parcial:res.parcial,naturaleza:res.naturaleza,revision:res.revision,fecha_confirmada:res.fecha_actividad});previewOut.replaceChildren();paint();toast('Clasificación guardada · registros originales intactos');
      }catch(e){if(valid())toast('Clasificación no guardada: '+e.message,true)}finally{if(save.isConnected)save.disabled=false}};
@@ -142,6 +148,7 @@ const V731=(()=>{
   try{const [cal,cl]=await Promise.all([sb.rpc('v731_calendars'),sb.rpc('v731_item_list',{p_course_id:assignment.course_id,p_asignatura:assignment.asignatura,p_trimestre:t})]);if(!valid())return;
    const rows=checked(cal),r=checked(cl);if(!Array.isArray(rows)||!Array.isArray(r?.items)||r.nivel!==level)throw Error('Respuesta no conciliada con el subnivel');
    const row=rows.find(x=>Number(x.trimestre)===t);ps=parseCalendar(row)||(t===2?E.proposed:null);if(ps&&!E.calendarValid(t,ps))throw Error('Calendario inválido');
+   soloProyecto=r.solo_proyecto===true;if(soloProyecto)ruleDescription.textContent='Media, Superior y BGU · Formativas P1, P2 y P3 (70 %); proyecto como única sumativa (30 %). Las sumativas anteriores no cuentan.';
    approved=row?.aprobado===true;for(const x of r.items)if(byId.has(String(x.id))&&x.fecha===byId.get(String(x.id)).fecha)confirmed.set(String(x.id),x);
    if(confirmed.size!==active.length)throw Error('El listado de insumos cambió o no está completo: vuelva a cargar');
    serverReady=true;state.textContent=approved?'Calendario aprobado. Confirme la naturaleza del insumo según su evidencia real; las notas no se modifican.':'Calendario aún no aprobado. Las fechas de los insumos solo sugieren el parcial.';

@@ -12,6 +12,13 @@ const V70Calc=(()=>{
   return {count,expected:values.length,sum,average:sum/count,letter:letters[10-rounded]};
  }
  function fromRecords(indicators,records){return summarize(records.flatMap(r=>indicators.map(i=>r?.[String(i)]??null)))}
- return Object.freeze({letters,summarize,fromRecords});
+ // Solo las destrezas que el usuario puede ver y editar se modifican en el borrador.
+ function draftNotes(previous,entries){
+  const notes={...previous};
+  for(const [key,grade] of entries){if(grade==='')delete notes[key];else if(value.has(grade))notes[key]=grade;else throw Error('Valoración inválida');}
+  return notes;
+ }
+ function removedKeys(previous,notes){return Object.keys(previous||{}).filter(k=>!Object.prototype.hasOwnProperty.call(notes,k)).sort();}
+ return Object.freeze({letters,summarize,fromRecords,draftNotes,removedKeys});
 })();
 if(typeof module==='object'&&module.exports)module.exports=V70Calc;
