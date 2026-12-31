@@ -70,3 +70,29 @@
 #viceInboxFilter .planning-filters{margin-top:0}
 @media(max-width:1200px){#viceControlPanel .v745-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){#viceControlPanel .v745-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#viceControlPanel .v745-grid{grid-template-columns:minmax(0,1fr)}#viceControlPanel .v745-stat{padding:11px}#viceControlPanel .v745-control-line label{width:100%;min-width:0}#viceControlPanel .v745-head button{min-height:42px}#viceControlPanel .v745-grade{padding:12px}}
+
+/* V74.8 · Reporte docente y estados de planificación */
+#viceControlPanel .v748-report-head {display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between;align-items:flex-start}
+#viceControlPanel .v748-report-head h3 {margin:0;color:var(--vc-blue);font-size:1.08rem}
+#viceControlPanel .v748-actions {display:flex;gap:8px;flex-wrap:wrap}
+#viceControlPanel .v748-actions button {border:1px solid #c9d7e3;background:#f1f6fa;color:var(--vc-blue);font-weight:650}
+#viceControlPanel .v748-stages {display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:9px;margin:14px 0}
+#viceControlPanel .v748-stage {display:flex;flex-direction:column;gap:7px;align-items:flex-start;text-align:left;color:#173d5b;background:#f8fafc;border:1px solid #dce5ed;border-radius:10px;padding:12px;white-space:normal;line-height:1.3}
+#viceControlPanel .v748-stage strong {font-size:1.6rem;line-height:1.2;font-variant-numeric:tabular-nums}
+#viceControlPanel .v748-stage span {font-size:.76rem;font-weight:650}
+#viceControlPanel .v748-stage.warn {background:#fff9ed;color:#80500a;border-color:#ebddbb}
+#viceControlPanel .v748-stage.blue {background:#eef5ff;color:#295b91;border-color:#c9dcee}
+#viceControlPanel .v748-stage.good {background:#eff8f2;color:#1d6747;border-color:#c9e6d4}
+#viceControlPanel .v748-stage[aria-pressed=true] {outline:2px solid currentColor;outline-offset:1px}
+#viceControlPanel .v748-controls {display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}
+#viceControlPanel .v748-controls label {display:grid;gap:5px;flex:1 1 240px;min-width:0;font-size:.83rem;font-weight:650}
+#viceControlPanel .v748-controls input,#viceControlPanel .v748-controls select {width:100%;min-height:42px}
+#viceControlPanel .v748-report h4 {margin:20px 0 9px;color:var(--vc-blue);font-size:.95rem}
+#viceControlPanel .v748-table-wrap {overflow:auto;max-height:420px;max-width:100%;border:1px solid var(--vc-line);border-radius:8px}
+#viceControlPanel .v748-table {border-collapse:collapse;width:100%;min-width:700px;font-size:.8rem}
+#viceControlPanel .v748-table th,#viceControlPanel .v748-table td {padding:9px;border-bottom:1px solid var(--vc-line);vertical-align:top;text-align:left}
+#viceControlPanel .v748-table th {position:sticky;top:0;background:#eaf1f8;color:var(--vc-blue);z-index:1;font-weight:700}
+#viceControlPanel .v748-table tr:nth-child(even) td {background:#f8fafc}
+#viceControlPanel .v748-grades {margin:20px 0 0;border-top:1px solid var(--vc-line);padding-top:14px}
+#viceControlPanel .v748-grades>summary {font-weight:700;color:var(--vc-blue);cursor:pointer}
+#viceControlPanel .v748-grades>div {margin-top:14px}
