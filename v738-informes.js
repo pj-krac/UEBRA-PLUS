@@ -129,13 +129,13 @@ const V738=(()=>{
     }
    }
   }
-  const behaviorMap=new Map();
+  const behaviorMap=new Map(),socioMap=new Map();
   if(t!==1&&p!=='annual'&&model.motor&&(p!=='term'||elemental(c))){
    const pn=p==='p1'?1:p==='p2'?2:3;
    progress('Consultando comportamiento del parcial '+pn+'…');
-   const b=V739.verify(await rpc('v739_list',{...all(),p_parcial:pn}),c.id,t,pn);check();
+   const b=V751.verify(await rpc('v751_list',{...all(),p_parcial:pn}),c.id,t,pn);check();
    if(!same(b.alumnos,roster))throw Error('La nómina de comportamiento no coincide con la matrícula vigente.');
-   for(const row of b.alumnos)if(row.revision>0)behaviorMap.set(row.id,row);
+   for(const row of b.alumnos)if(row.validada&&row.legacy.revision>0){behaviorMap.set(row.id,row.legacy);const qual=socioLocal(b.skills.map(k=>row.cells[k.codigo]?.valor)).qual;if(qual)socioMap.set(row.id,qual);}
   }
   let recommendations=new Map();
   if(t!==1&&p!=='annual'&&model.motor){
@@ -169,6 +169,7 @@ const V738=(()=>{
     if(sp.ovp?.aplica)specials.push(['Orientación Vocacional y Profesional',sp.ovp['trimestre_'+t]??'Pendiente']);
     for(const o of d.optativas_tercero_bgu||[])specials.push([label(o),uebraQualitativeGrade(o['trimestre_'+t])]);
    }
+   if(partial&&socioMap.has(st.id))specials.push(['Acompañamiento Integral en el Aula',socioMap.get(st.id)]);
    const bp=behaviorMap.get(st.id);
    const behavior=partial?bp?.descripcion:sp.comportamiento?.['trimestre_'+t];
    documents.push(renderSheet(c,st,model,rows,{specials,behavior,behaviorP3:!partial?bp?.descripcion:null,
