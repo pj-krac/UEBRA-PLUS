@@ -187,7 +187,7 @@ function scopeLabel(options){return 'Año lectivo '+options.year+' · '+(options
 function noteText(report){return 'Fuente: obligaciones registradas de planificación para grados activos. Cada fila representa una obligación, no necesariamente un docente distinto. Las devoluciones no se confunden con entregas iniciales pendientes.'+(report.totals.outside?' Se excluyeron '+report.totals.outside+' filas fuera del catálogo del período.':'')+(report.totals.unknown?' Existen '+report.totals.unknown+' obligaciones por verificar.':'')+(report.totals.noObligations?' '+report.totals.noObligations+' grados sin obligaciones configuradas.':'');}
 function monitoringHtml(report,options){
  const rows=reportRows(report),c=counts(rows);
- return '<section class="v748-report"><div class="v748-report-head"><div><h3>Reporte de seguimiento de planificaciones</h3><p class="v745-muted">'+h(scopeLabel(options))+' · '+rows.length+' obligaciones registradas</p></div><div class="v748-actions"><button type="button" data-v748-excel>Descargar Excel</button><button type="button" data-v748-print>Imprimir / PDF</button></div></div>'+
+ return '<section class="v748-report"><div class="v748-report-head"><div><h3>Reporte de seguimiento de planificaciones</h3><p class="v745-muted">'+h(scopeLabel(options))+' · '+rows.length+' obligaciones registradas</p></div><div class="v748-actions"><button type="button" data-v749-back>Volver a grados</button><button type="button" data-v748-excel>Descargar Excel</button><button type="button" data-v748-print>Imprimir / PDF</button></div></div>'+
  '<div class="v748-stages">'+stages.map(([k,l,t])=>'<button type="button" class="v748-stage '+t+'" data-v748-stage="'+k+'" aria-pressed="false"><strong>'+c[k]+'</strong><span>'+h(l)+'</span></button>').join('')+'</div>'+
  '<p class="v745-muted">'+h(noteText(report))+'</p>'+
  '<div class="v748-controls"><label>Buscar docente, grado o asignatura<input type="search" data-v748-search placeholder="Escribir para buscar"></label><label>Estado<select data-v748-select><option value="all">Todos los estados</option>'+stages.map(([k,l])=>'<option value="'+k+'">'+h(l)+'</option>').join('')+'</select></label></div>'+
@@ -225,11 +225,11 @@ async function mount(host,options){
  if(!host)return;
  let request=0,report=null,filter='all',query='',stage='all';
  const current=()=>host.isConnected&&options.live();
- host.innerHTML='<div class="v745-head"><div><h3>Seguimiento de planificaciones</h3><p>'+(options.month?'Obligaciones mensuales de Inicial · '+h(options.monthlyLabel):'Obligaciones trimestrales de Preparatoria a BGU.')+'</p></div><button type="button" data-v745-reload>Actualizar avance</button></div><div data-v745-body aria-live="polite"></div>';
+ host.innerHTML='<div class="v745-head"><div><h3>Seguimiento de planificaciones</h3><p>'+(options.month?'Obligaciones mensuales de Inicial · '+h(options.monthlyLabel):'Obligaciones trimestrales de Preparatoria a BGU.')+'</p></div><div class="v748-actions"><button type="button" data-v749-goto>Ir al reporte por docente</button><button type="button" data-v745-reload>Actualizar avance</button></div></div><div data-v745-body aria-live="polite"></div>';
  const body=host.querySelector('[data-v745-body]'),reload=host.querySelector('[data-v745-reload]');
  function render(){
   if(!current()||!report)return;
-  body.innerHTML=monitoringHtml(report,options)+'<details class="v748-grades"><summary>Control de entrega por grado</summary><div data-v748-grades></div></details>';
+  body.innerHTML='<section class="v748-grades" aria-label="Control de entrega por grado"><h3>Control de entrega por grado</h3><div data-v748-grades></div></section>'+monitoringHtml(report,options);
   const rows=reportRows(report),search=body.querySelector('[data-v748-search]'),select=body.querySelector('[data-v748-select]');
   search.value=query;select.value=stage;
   body.querySelector('[data-v748-summary]').innerHTML=reportTable(teacherHeaders,teacherValues(rows));
@@ -249,6 +249,7 @@ async function mount(host,options){
   const gradeBody=body.querySelector('[data-v748-grades]');
   function grades(){gradeBody.innerHTML=contentHtml(report,filter);gradeBody.querySelector('[data-v745-filter]').onchange=e=>{filter=e.target.value;grades()};for(const b of gradeBody.querySelectorAll('[data-v745-inbox]'))b.onclick=()=>{const g=report.groups[Number(b.dataset.v745Inbox)];if(g&&current())options.onInbox(g)};}
   grades();
+  body.querySelector('[data-v749-back]').onclick=()=>gradeBody.parentElement.scrollIntoView({block:'start',behavior:'smooth'});
  }
  async function refresh(){
   const token=++request;if(!current())return;
@@ -262,6 +263,7 @@ async function mount(host,options){
    report=null;body.innerHTML='<div class="v745-alert"><b>No se puede confirmar el avance.</b><p>'+h(e.message||String(e))+'</p><small>La bandeja de revisión y el archivo siguen disponibles. No se marcan grados como completos sin el total esperado.</small></div>';
   }finally{if(current()&&token===request)reload.disabled=false}
  }
+ host.querySelector('[data-v749-goto]').onclick=()=>body.querySelector('.v748-report')?.scrollIntoView({block:'start',behavior:'smooth'});
  reload.onclick=refresh;
  await refresh();
 }

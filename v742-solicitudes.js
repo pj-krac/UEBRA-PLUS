@@ -13,18 +13,18 @@
  const sortGrade=n=>{let a=String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();let list=['PRIMERO EGB','SEGUNDO EGB','TERCERO EGB','CUARTO EGB','QUINTO EGB','SEXTO EGB','SEPTIMO EGB','OCTAVO EGB','NOVENO EGB','DECIMO EGB','PRIMERO BGU','SEGUNDO BGU','TERCERO BGU'];let i=list.indexOf(a);return i<0?99:i;};
  const sorted=(a,b)=>sortGrade(a.curso)-sortGrade(b.curso)||a.jornada.localeCompare(b.jornada,'es')||String(a.nombre||a.estudiante||'').localeCompare(String(b.nombre||b.estudiante||''),'es');
  const rpc=async(name,args={})=>{const {data,error}=await sb.rpc(name,args);if(error)throw Error(error.message||'No se pudo completar la operación');return data;};
- let seq=0, state=null;
+ let seq=0, state=null, urgentIntent=null;
  const active=token=>token===seq&&state&&state.owner===profile?.id&&root()?.isConnected&&!document.getElementById('improvementRequests').classList.contains('hide');
  function message(el,txt,err=false){if(!el)return;el.textContent=txt;el.classList.toggle('v742-error',err);}
  function opts(values,selected){return values.map(([value,label])=>'<option value="'+esc(value)+'"'+(String(value)===String(selected)?' selected':'')+'>'+esc(label)+'</option>').join('');}
  function noteCSV(v){const s=String(v??'');return '"'+(/^\s*[=+\-@]/.test(s)?"'":"")+s.replace(/"/g,'""')+'"';}
  function csvDownload(rows){
-  const columns=['id','curso','jornada','estudiante','asignatura','actividad','trimestre','parcial','naturaleza','modalidad','origen','solicitante_nombre','recibido','creado_en','comunicacion','plazo_referencial','evaluar_hasta','escrito_validado','referencia_escrito','fecha_programada','estado','fecha_realizacion','nota_original','nota_adicional','nota_refuerzo','nota_final','resultado_registrado_por','resultado_id','resultado_desactualizado','observacion','actualizado_en'];
-  const csv='\uFEFF'+[columns.map(noteCSV).join(';'),...rows.map(r=>columns.map(k=>noteCSV(r[k])).join(';'))].join('\r\n');
+  const columns=['id','curso','jornada','estudiante','asignatura','actividad','trimestre','parcial','naturaleza','modalidad','origen','solicitante_nombre','recibido','creado_en','comunicacion','plazo_referencial','evaluar_hasta_registrado','fecha_limite_ajustada','estado_plazo_refuerzo','dias_suspendidos','escrito_validado','referencia_escrito','fecha_programada','estado','fecha_realizacion','nota_original','nota_adicional','nota_refuerzo','nota_final','resultado_registrado_por','resultado_id','resultado_desactualizado','observacion','actualizado_en'];
+  const csv='\uFEFF'+[columns.map(noteCSV).join(';'),...rows.map(r=>columns.map(k=>noteCSV(k==='evaluar_hasta_registrado'?r.evaluar_hasta:k==='fecha_limite_ajustada'?r.v750?.limite:k==='estado_plazo_refuerzo'?(V750.eligible(r)?r.v750?.estado||'VERIFICAR':''):k==='dias_suspendidos'?r.v750?.dias_suspendidos:r[k])).join(';'))].join('\r\n');
   const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='UEBRA_solicitudes_mejora_T'+state.term+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
  }
  function shell(){
-  root().innerHTML='<div class="card v742"><div class="v742-heading"><div><h2>Solicitudes de mejora</h2><p class="muted">Reciba, programe y verifique las mejoras de calificaciones.</p></div><button class="primary" id="v742New" type="button">+ Nueva solicitud</button></div><div class="v742-filters"><label>Trimestre<select id="v742Term"><option value="2">Segundo trimestre</option><option value="3">Tercer trimestre</option></select></label><label>Grado y jornada<select id="v742Course"></select></label><label>Asignatura<select id="v742Subject"></select></label><label>Estado<select id="v742State"></select></label></div><div id="v742Notice" role="status"></div><div id="v742Counts" class="v742-counts"></div><div class="v742-actions"><button type="button" id="v744Delivery">Entrega y plazos</button><button type="button" id="v742Reload">Actualizar</button><button type="button" id="v742Export">Descargar CSV</button><button type="button" id="v742Gaps">Mejoras sin solicitud</button></div></div><div id="v742Form"></div><div id="v742List"></div>';
+  root().innerHTML='<div class="card v742"><div class="v742-heading"><div><h2>Solicitudes de mejora</h2><p class="muted">Reciba, programe y verifique las mejoras de calificaciones. Los plazos de aplicación se ajustan por las fechas sin clase y los recesos registrados.</p></div><button class="primary" id="v742New" type="button">+ Nueva solicitud</button></div><div class="v742-filters"><label>Trimestre<select id="v742Term"><option value="2">Segundo trimestre</option><option value="3">Tercer trimestre</option></select></label><label>Grado y jornada<select id="v742Course"></select></label><label>Asignatura<select id="v742Subject"></select></label><label>Estado<select id="v742State"></select></label></div><div id="v742Notice" role="status"></div><div id="v742Counts" class="v742-counts"></div><div class="v742-actions"><button type="button" id="v744Delivery">Entrega y plazos</button><button type="button" id="v742Reload">Actualizar</button><button type="button" id="v742Export">Descargar CSV</button><button type="button" id="v742Gaps">Mejoras sin solicitud</button>'+(profile?.rol==='ADMIN'?'<button type="button" id="v750Breaks">Recesos de evaluación</button>':'')+'</div></div><div id="v742Form"></div><div id="v742List"></div>';
   $('#v742Term').value=String(state.term);
   $('#v742State').innerHTML=opts([['','Todos los estados'],...Object.entries(status)],'');
   $('#v742Course').innerHTML=opts([['','Todos los grados y jornadas']],'');
@@ -34,19 +34,26 @@
   $('#v742Subject').onchange=render;$('#v742State').onchange=render;
   $('#v742Reload').onclick=load;
   $('#v742New').onclick=()=>newRequest();$('#v744Delivery').onclick=()=>delivery();
-  $('#v742Export').onclick=()=>csvDownload(filtered());$('#v742Gaps').onclick=gaps;
+  $('#v742Export').onclick=()=>csvDownload(filtered());$('#v742Gaps').onclick=gaps;const breaks=$('#v750Breaks');if(breaks)breaks.onclick=()=>breaksPanel();
  }
  async function open(){
-  state={owner:profile?.id,term:2,rows:[],students:[],ready:false};shell();await load();
+  const intent=urgentIntent;urgentIntent=null;
+  state={owner:profile?.id,term:intent&&intent.owner===profile?.id?intent.term:2,rows:[],students:[],ready:false};shell();const token=seq+1;await load();
+  if(intent&&active(token)&&state.ready&&state.owner===intent.owner){
+   if(intent.id){const row=state.rows.find(r=>String(r.id)===intent.id);
+    if(row&&['RECIBIDA','EN_REVISION','PROGRAMADA'].includes(row.estado))edit(row);
+    else message($('#v742Notice'),'La solicitud ya no está pendiente de revisión. Consulte su estado actualizado.');}
+   else {$('#v742State').value='RECIBIDA';render();}
+  }
  }
  async function load(){
   const token=++seq;state.ready=false;$('#v742List').replaceChildren();$('#v742Form').replaceChildren();$('#v742New').disabled=true;$('#v742Export').disabled=true;message($('#v742Notice'),'Cargando solicitudes…');
   try{
    const [rows,students]=await Promise.all([rpc('v742_list',{p_student:null,p_term:state.term,p_family:false}),rpc('v742_student_options')]);if(!active(token))return;
-   state.rows=(rows||[]).sort(sorted);state.students=(students||[]).sort(sorted);state.ready=true;
+   const ok=await V750.attach(sb,rows||[],state.term);if(!active(token))return;state.rows=(rows||[]).sort(sorted);state.students=(students||[]).sort(sorted);state.ready=true;
    const last=$('#v742Course').value,cs=new Map();for(const x of [...state.students,...state.rows])cs.set(x.course_id,x);
    $('#v742Course').innerHTML=opts([['','Todos los grados y jornadas'],...[...cs.values()].sort(sorted).map(x=>[x.course_id,x.curso+' · '+x.jornada])],last);
-   fillSubjects();$('#v742New').disabled=false;message($('#v742Notice'),'');render();
+   fillSubjects();$('#v742New').disabled=false;message($('#v742Notice'),ok?'':'No se pudo confirmar el plazo ajustado de alguna mejora con refuerzo. Consulte el calendario; no se clasificará como vencida sin verificar.');render();
   }catch(e){if(active(token))message($('#v742Notice'),'No fue posible consultar. '+e.message,true);}
  }
  function fillSubjects(){
@@ -63,20 +70,45 @@
   $('#v742Counts').innerHTML=[['Recibidas',rows.filter(r=>r.estado==='RECIBIDA').length],['En revisión',rows.filter(r=>r.estado==='EN_REVISION'||r.resultado_desactualizado).length],['Programadas',rows.filter(r=>r.estado==='PROGRAMADA').length],['Realizadas',rows.filter(r=>r.estado==='REALIZADA'&&!r.resultado_desactualizado).length]].map(([l,n])=>'<div><strong>'+n+'</strong><span>'+l+'</span></div>').join('');
   const list=$('#v742List');list.innerHTML=rows.length?'':'<div class="card muted">No hay solicitudes con estos filtros.</div>';
   for(const r of rows){
-   const article=document.createElement('article');article.className='card v742 v742-request';
-   article.innerHTML='<div class="v742-heading"><div><b>'+esc(r.estudiante)+'</b><div class="muted">'+esc(r.curso)+' · '+esc(r.jornada)+' · '+esc(r.asignatura)+'</div></div><span class="v742-status '+esc(r.resultado_desactualizado?'EN_REVISION':r.estado)+'">'+esc(r.resultado_desactualizado?'Resultado por revisar':status[r.estado])+'</span></div><div class="v742-target"><strong>'+esc(r.actividad)+'</strong> · P'+esc(r.parcial)+' · '+esc(labels[r.naturaleza])+' · '+esc(modes[r.modalidad])+'</div><div class="v742-meta">Recibida: '+date(r.recibido)+' · '+esc(source[r.origen])+' · Original: '+grade(r.nota_original)+(r.fecha_programada?' · Evaluación: '+date(r.fecha_programada):'')+'</div>'+(r.resultado_disponible&&r.estado==='PROGRAMADA'?'<div class="v742-good">Ya existe una mejora registrada; puede verificar y cerrar.</div>':'')+'<div class="v742-actions"><button type="button" class="primary v742-review">'+(r.estado==='RECIBIDA'?'Revisar solicitud':'Ver / gestionar')+'</button><button type="button" class="v742-history">Historial</button></div>';
+   const article=document.createElement('article'),deadline=V750.describe(r);article.className='card v742 v742-request'+(r.estado==='RECIBIDA'||V750.deadlineAlert(r)?' v749-urgent-request':'');
+   article.innerHTML='<div class="v742-heading"><div><b>'+esc(r.estudiante)+'</b><div class="muted">'+esc(r.curso)+' · '+esc(r.jornada)+' · '+esc(r.asignatura)+'</div></div><span class="v742-status '+esc(r.resultado_desactualizado?'EN_REVISION':r.estado)+'">'+esc(r.resultado_desactualizado?'Resultado por revisar':r.estado==='RECIBIDA'?'URGENTE · Recibida':status[r.estado])+'</span></div><div class="v742-target"><strong>'+esc(r.actividad)+'</strong> · P'+esc(r.parcial)+' · '+esc(labels[r.naturaleza])+' · '+esc(modes[r.modalidad])+'</div><div class="v742-meta">Recibida: '+date(r.recibido)+' · '+esc(source[r.origen])+' · Original: '+grade(r.nota_original)+(r.fecha_programada?' · Evaluación: '+date(r.fecha_programada):'')+'</div>'+(deadline?'<div class="v750-deadline '+esc(deadline.type)+'">'+esc(deadline.text)+'</div>':'')+(r.resultado_disponible&&r.estado==='PROGRAMADA'?'<div class="v742-good">Ya existe una mejora registrada; puede verificar y cerrar.</div>':'')+'<div class="v742-actions"><button type="button" class="primary v742-review">'+(r.estado==='RECIBIDA'?'Revisar solicitud':'Ver / gestionar')+'</button><button type="button" class="v742-history">Historial</button></div>';
    article.querySelector('.v742-review').onclick=()=>edit(r);
    article.querySelector('.v742-history').onclick=()=>history(r);
    list.append(article);
   }
  }
+ async function breaksPanel(){
+  if(!state?.ready||profile?.rol!=='ADMIN')return;
+  const token=seq,form=$('#v742Form');
+  form.innerHTML='<div class="card v742"><div class="v742-heading"><h3>Recesos y feriados para mejoras</h3><button id="v750Close" type="button">Cerrar</button></div><p class="muted">El plazo de cinco días posteriores a la recepción de una solicitud sumativa con refuerzo se suspende durante las fechas sin clase del Calendario institucional y los rangos que registre aquí, incluidos sus fines de semana. No se reinicia el plazo: conserva los días transcurridos. Estos rangos solo afectan el seguimiento de mejoras, no la asistencia ni las notas. Registre fechas confirmadas por la autoridad institucional.</p><div class="v742-filters"><label>Desde (inclusive)<input id="v750From" type="date"></label><label>Hasta (inclusive)<input id="v750To" type="date"></label><label>Jornada<select id="v750Shift"><option value="TODAS">Toda la institución</option><option value="MATUTINA">Matutina</option><option value="VESPERTINA">Vespertina</option></select></label><label>Motivo<input id="v750Reason" maxlength="200" placeholder="Ej.: Receso institucional"></label></div><div class="v742-actions"><button type="button" class="primary" id="v750Save">Registrar receso</button></div><div id="v750Message" role="status"></div><div id="v750Rows">Consultando…</div></div>';
+  const q=x=>$(x,form),live=()=>active(token)&&q('#v750Rows')?.isConnected;
+  q('#v750Close').onclick=()=>form.replaceChildren();
+  let busy=false;
+  async function run(args={},notice=''){
+   if(!live()||busy)return;busy=true;q('#v750Save').disabled=true;
+   for(const b of form.querySelectorAll('[data-v750-id]'))b.disabled=true;
+   try{
+    const rows=await rpc('v750_recesos',args);if(!live())return;
+    q('#v750Rows').innerHTML=Array.isArray(rows)&&rows.length?rows.map(r=>'<div class="v742-event"><b>'+date(r.desde)+' – '+date(r.hasta)+'</b><p>'+esc(r.motivo)+' · '+esc(r.jornada)+' · '+(r.activo?'Activo':'Desactivado')+'</p><button type="button" data-v750-id="'+esc(r.id)+'" data-v750-action="'+(r.activo?'DESACTIVAR':'ACTIVAR')+'">'+(r.activo?'Desactivar':'Activar')+'</button></div>').join(''):'No hay recesos específicos registrados.';
+    for(const b of form.querySelectorAll('[data-v750-id]'))b.onclick=()=>{if(confirm('¿'+(b.dataset.v750Action==='ACTIVAR'?'Activar':'Desactivar')+' este rango? Se recalcularán los plazos visibles sin cambiar notas.'))run({p_accion:b.dataset.v750Action,p_id:Number(b.dataset.v750Id)},'Rango actualizado.');};
+    message(q('#v750Message'),notice);
+    if(notice){
+     await V750.attach(sb,state.rows,state.term);if(!live())return;render();window.V749Urgent?.refresh();
+    }
+   }catch(e){if(live())message(q('#v750Message'),'No se pudo gestionar el receso. Verifique la instalación de V75.0. '+e.message,true);}
+   finally{busy=false;if(live()){q('#v750Save').disabled=false;for(const b of form.querySelectorAll('[data-v750-id]'))b.disabled=false;}}
+  }
+  q('#v750Save').onclick=()=>{const d=q('#v750From').value,h=q('#v750To').value,m=q('#v750Reason').value.trim();if(!d||!h||d>h||m.length<3)return message(q('#v750Message'),'Complete un rango válido y un motivo.',true);if(confirm('¿Registrar el receso confirmado del '+date(d)+' al '+date(h)+'?'))run({p_accion:'GUARDAR',p_desde:d,p_hasta:h,p_jornada:q('#v750Shift').value,p_motivo:m},'Receso registrado. Fechas ajustadas.');};
+  form.scrollIntoView({block:'start',behavior:'smooth'});await run({p_accion:'LISTAR'});
+ }
+
  async function gaps(){
   if(!state?.ready)return;
   const token=seq, form=$('#v742Form');form.innerHTML='<div class="card v742"><div class="v742-heading"><h3>Mejoras sin solicitud R12</h3><button id="v742Close" type="button">Cerrar</button></div><p class="muted">Pueden ser registros anteriores a la instalación o mejoras realizadas fuera de este módulo. No implica por sí solo incumplimiento.</p><div id="v742GapRows">Consultando…</div></div>';
   $('#v742Close',form).onclick=()=>form.replaceChildren();const pane=$('#v742GapRows',form);
   try{const rows=await rpc('v742_unlinked',{p_term:state.term});if(!active(token)||!pane.isConnected)return;
    pane.innerHTML=rows.length?'<p><b>'+rows.length+'</b> mejoras sin solicitud R12.</p>'+rows.map(x=>'<div class="v742-event"><b>'+esc(x.estudiante)+'</b><div>'+esc(x.curso)+' · '+esc(x.jornada)+' · '+esc(x.asignatura)+'</div><div>'+esc(x.actividad)+' · P'+esc(x.parcial)+' · Original '+grade(x.nota_original)+' · Definitiva '+grade(x.nota_final)+'</div></div>').join('')+'<button id="v742GapDownload">Descargar CSV de revisión</button>':'No hay mejoras sin solicitud en este trimestre.';
-   const d=$('#v742GapDownload',form);if(d)d.onclick=()=>{const columns=['curso','jornada','estudiante','asignatura','actividad','parcial','naturaleza','nota_original','nota_adicional','nota_final','resultado_id'];const csv='\uFEFF'+[columns.map(noteCSV).join(';'),...rows.map(r=>columns.map(k=>noteCSV(r[k])).join(';'))].join('\r\n');const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='UEBRA_mejoras_sin_solicitud_T'+state.term+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
+   const d=$('#v742GapDownload',form);if(d)d.onclick=()=>{const columns=['curso','jornada','estudiante','asignatura','actividad','parcial','naturaleza','nota_original','nota_adicional','nota_final','resultado_id'];const csv='\uFEFF'+[columns.map(noteCSV).join(';'),...rows.map(r=>columns.map(k=>noteCSV(k==='evaluar_hasta_registrado'?r.evaluar_hasta:k==='fecha_limite_ajustada'?r.v750?.limite:k==='estado_plazo_refuerzo'?(V750.eligible(r)?r.v750?.estado||'VERIFICAR':''):k==='dias_suspendidos'?r.v750?.dias_suspendidos:r[k])).join(';'))].join('\r\n');const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='UEBRA_mejoras_sin_solicitud_T'+state.term+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
   }catch(e){if(active(token)&&pane.isConnected)message(pane,e.message,true);}
   form.scrollIntoView({block:'start',behavior:'smooth'});
  }
@@ -130,14 +162,15 @@
   const el=$('#v742Deadline',form);
   const snapshot=r.v744_plazo; if(snapshot){const notice=document.createElement('p');notice.className='v742-hint';notice.textContent='Control de recepción: '+({EN_PLAZO:'En plazo',REVISAR:'Revisar evidencia',FUERA_DE_PLAZO:'Fuera de plazo: revisión administrativa',HORA_POR_VERIFICAR:'Hora por verificar: revisión administrativa'}[snapshot.control_recepcion]||'Por verificar');el?.before(notice);}
   if(el){const refresh=()=>{if(r.naturaleza!=='S'){el.textContent='Formativa: 48 horas desde el primer registro de la nota. Las anteriores se revisan con evidencia.';return;}
-   const d=$('#v742Comm',form).value;let limit='—';if(d){let n=0,dt=new Date(d+'T12:00:00Z');while(n<2){dt.setUTCDate(dt.getUTCDate()+1);if(![0,6].includes(dt.getUTCDay()))n++;}limit=dt.toISOString().slice(0,10);}
-   const dd=new Date(r.recibido+'T12:00:00Z');dd.setUTCDate(dd.getUTCDate()+5);const five=dd.toISOString().slice(0,10);
-   el.textContent='Sumativa: 2 días hábiles desde la comunicación. Referencia orientativa (servidor verifica calendario): '+date(limit)+(d&&r.recibido>limit?' · Revisar posible recepción fuera de plazo.':'')+(r.modalidad==='REFUERZO'?' · Evaluación dentro de 5 días de recepción ('+date(five)+').':'')+' Documente la revisión real; el sistema no rechaza automáticamente.';};$('#v742Comm',form).onchange=refresh;refresh();}
+   const d=$('#v742Comm',form).value;
+   const reception=r.plazo_referencial&&d===r.comunicacion?' · Última fecha de recepción verificada: '+date(r.plazo_referencial):' · El servidor verifica las fechas de entrega y recepción.';
+   const adjusted=V750.describe(r),warning=V750.scheduling(r,$('#v742Schedule',form)?.value);
+   el.textContent='Sumativa: 2 días hábiles desde la comunicación'+reception+(adjusted?' · '+adjusted.text:'')+(warning?' · '+warning:'')+' Documente la revisión real; el sistema no rechaza automáticamente.';el.className='v742-hint'+(adjusted?' v750-deadline '+adjusted.type:'');};$('#v742Comm',form).onchange=refresh;$('#v742Schedule',form).onchange=refresh;refresh();}
   form.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{
-   const action=b.dataset.action;if(action==='NO_PROCEDE'&&!confirm('¿Registrar que no procede? Se conservará el historial.'))return;
+   const action=b.dataset.action;const warning=V750.scheduling(r,$('#v742Schedule',form)?.value);if(action==='PROGRAMAR'&&warning&&!confirm(warning+' ¿Continuar dejando constancia en la observación?'))return;if(action==='NO_PROCEDE'&&!confirm('¿Registrar que no procede? Se conservará el historial.'))return;
    const args={p_id:r.id,p_revision:r.revision,p_action:action,p_comunicacion:$('#v742Comm',form)?.value||null,p_escrito:$('#v742Written',form)?.checked||false,p_ref:$('#v742Ref',form)?.value||null,p_programada:$('#v742Schedule',form)?.value||null,p_observacion:$('#v742Obs',form)?.value||null,p_realizada:$('#v742Done',form)?.value||null};
    const buttons=[...form.querySelectorAll('[data-action]')];buttons.forEach(x=>x.disabled=true);
-   try{await rpc('v742_update',args);if(!active(token)||!b.isConnected)return;await load();message($('#v742Notice'),'Solicitud actualizada.');}
+   try{await rpc('v742_update',args);window.V749Urgent?.refresh();if(!active(token)||!b.isConnected)return;await load();message($('#v742Notice'),'Solicitud actualizada.');}
    catch(e){if(active(token)&&b.isConnected){message($('#v742EditInfo',form),e.message,true);buttons.forEach(x=>x.disabled=false);}}
   });
   form.scrollIntoView({block:'start',behavior:'smooth'});
@@ -152,5 +185,15 @@
   }catch(e){if(active(token)&&pane.isConnected)message(pane,e.message,true);}
   form.scrollIntoView({block:'start',behavior:'smooth'});
  }
- window.V742={open,clear(){++seq;state=null;root()?.replaceChildren();},async fromGrade(item,st,g){document.getElementById('improvementRequestsTab').click();const token=seq;for(let i=0;i<80&&active(token)&&!state.ready;i++)await new Promise(r=>setTimeout(r,120));if(!active(token)||!state.ready)return;if(state.term!==Number(item.trimestre)){state.term=Number(item.trimestre);$('#v742Term').value=String(state.term);await load();}if(state?.ready&&state.owner===profile?.id&&!document.getElementById('improvementRequests').classList.contains('hide'))newRequest({course:item.course_id,student:st.id,target:'I:'+g.id});}};
+ function reviewUrgent(row){
+  if(!profile?.id)return;
+  if(!document.getElementById('improvementRequests').classList.contains('hide')&&$('#v742Form')?.childElementCount){
+   if($('#v742Form').querySelector('[data-action]:disabled,#v742Create:disabled')){alert('Espere a que termine la operación actual.');return;}
+   if(!confirm('¿Cerrar el formulario actual y abrir la solicitud urgente? Los cambios sin guardar se perderán.'))return;
+  }
+  urgentIntent={owner:profile.id,term:Number(row?.trimestre)===3?3:2,id:row?.id?String(row.id):null};
+  document.getElementById('improvementRequestsTab')?.click();
+  urgentIntent=null;
+ }
+ window.V742={open,reviewUrgent,clear(){++seq;state=null;root()?.replaceChildren();},async fromGrade(item,st,g){document.getElementById('improvementRequestsTab').click();const token=seq;for(let i=0;i<80&&active(token)&&!state.ready;i++)await new Promise(r=>setTimeout(r,120));if(!active(token)||!state.ready)return;if(state.term!==Number(item.trimestre)){state.term=Number(item.trimestre);$('#v742Term').value=String(state.term);await load();}if(state?.ready&&state.owner===profile?.id&&!document.getElementById('improvementRequests').classList.contains('hide'))newRequest({course:item.course_id,student:st.id,target:'I:'+g.id});}};
 })();

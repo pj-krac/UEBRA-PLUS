@@ -17,6 +17,7 @@ const V739=(()=>{
  let pending=()=>false,saving=()=>false;
  function canLeave(){if(saving()){window.alert('Espere a que termine el guardado.');return false}return !pending()||window.confirm('Hay cambios sin guardar. ¿Salir y descartarlos?')}
  const css=`
+ .v739 .r9-help{color:#526b80;line-height:1.55;margin:0 0 16px;font-size:.9rem}
  .v739 .r9-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px}
  .v739 label{display:block;font-weight:600;margin:0;min-width:0}
  .v739 input,.v739 select,.v739 textarea{width:100%;margin-top:5px;min-height:44px;box-sizing:border-box}
@@ -43,7 +44,7 @@ const V739=(()=>{
    if(!Array.isArray(response))throw Error('No se pudieron verificar los cursos.');
    const courses=[...response].sort(V738.compare);
    if(!courses.length){root.textContent='Comportamiento por parcial: disponible para tutores de cursos de Segundo EGB a Tercero BGU y administración.';return}
-   root.innerHTML='<style>'+css+'</style><h2>Comportamiento por parcial</h2><div class="r9-grid"><label>Grado y jornada<select id="r9course">'+courses.map(c=>'<option value="'+escape(c.id)+'">'+escape(c.nombre)+' · '+escape(c.jornada)+'</option>').join('')+'</select></label><label>Trimestre<select id="r9term"><option value="2">Segundo</option><option value="3">Tercero</option></select></label><label>Parcial<select id="r9part"><option value="1">Parcial 1</option><option value="2">Parcial 2</option><option value="3">Parcial 3</option></select></label></div><div id="r9status" class="r9-status" role="status"></div><div id="r9content"></div>';
+   root.innerHTML='<style>'+css+'</style><h2>Comportamiento por parcial</h2><p class="r9-help">Registro cualitativo del tutor. Seleccione la frecuencia de las cuatro habilidades; el sistema propone una descripción que puede revisar antes de validar. Este registro no modifica las calificaciones de las asignaturas.</p><div class="r9-grid"><label>Grado y jornada<select id="r9course">'+courses.map(c=>'<option value="'+escape(c.id)+'">'+escape(c.nombre)+' · '+escape(c.jornada)+'</option>').join('')+'</select></label><label>Trimestre<select id="r9term"><option value="2">Segundo</option><option value="3">Tercero</option></select></label><label>Parcial<select id="r9part"><option value="1">Parcial 1</option><option value="2">Parcial 2</option><option value="3">Parcial 3</option></select></label></div><div id="r9status" class="r9-status" role="status"></div><div id="r9content"></div>';
    const q=id=>root.querySelector('#'+id),course=q('r9course'),term=q('r9term'),part=q('r9part'),status=q('r9status'),content=q('r9content');
    term.value=Number(V73Transition.currentTerm(ecuadorDate()))===3?'3':'2';
    let context=null,token=0,dirty=false,busy=false,chosen='',last=[course.value,term.value,part.value],initialized=false;

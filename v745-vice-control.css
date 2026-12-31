@@ -96,3 +96,8 @@
 #viceControlPanel .v748-grades {margin:20px 0 0;border-top:1px solid var(--vc-line);padding-top:14px}
 #viceControlPanel .v748-grades>summary {font-weight:700;color:var(--vc-blue);cursor:pointer}
 #viceControlPanel .v748-grades>div {margin-top:14px}
+
+/* V74.9 · El detalle por grado vuelve a ser la vista principal. */
+#viceControlPanel .v748-grades {margin:0 0 22px;border-top:0;padding-top:0;scroll-margin-top:100px}
+#viceControlPanel .v748-grades>h3 {font-size:1.08rem;color:var(--vc-blue);margin:0 0 12px}
+#viceControlPanel .v748-report {border-top:1px solid var(--vc-line);padding-top:20px;scroll-margin-top:100px}
