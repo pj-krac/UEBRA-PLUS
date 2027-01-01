@@ -71,9 +71,10 @@
   const list=$('#v742List');list.innerHTML=rows.length?'':'<div class="card muted">No hay solicitudes con estos filtros.</div>';
   for(const r of rows){
    const article=document.createElement('article'),deadline=V750.describe(r);article.className='card v742 v742-request'+(r.estado==='RECIBIDA'||V750.deadlineAlert(r)?' v749-urgent-request':'');
-   article.innerHTML='<div class="v742-heading"><div><b>'+esc(r.estudiante)+'</b><div class="muted">'+esc(r.curso)+' · '+esc(r.jornada)+' · '+esc(r.asignatura)+'</div></div><span class="v742-status '+esc(r.resultado_desactualizado?'EN_REVISION':r.estado)+'">'+esc(r.resultado_desactualizado?'Resultado por revisar':r.estado==='RECIBIDA'?'URGENTE · Recibida':status[r.estado])+'</span></div><div class="v742-target"><strong>'+esc(r.actividad)+'</strong> · P'+esc(r.parcial)+' · '+esc(labels[r.naturaleza])+' · '+esc(modes[r.modalidad])+'</div><div class="v742-meta">Recibida: '+date(r.recibido)+' · '+esc(source[r.origen])+' · Original: '+grade(r.nota_original)+(r.fecha_programada?' · Evaluación: '+date(r.fecha_programada):'')+'</div>'+(deadline?'<div class="v750-deadline '+esc(deadline.type)+'">'+esc(deadline.text)+'</div>':'')+(r.resultado_disponible&&r.estado==='PROGRAMADA'?'<div class="v742-good">Ya existe una mejora registrada; puede verificar y cerrar.</div>':'')+'<div class="v742-actions"><button type="button" class="primary v742-review">'+(r.estado==='RECIBIDA'?'Revisar solicitud':'Ver / gestionar')+'</button><button type="button" class="v742-history">Historial</button></div>';
+   article.innerHTML='<div class="v742-heading"><div><b>'+esc(r.estudiante)+'</b><div class="muted">'+esc(r.curso)+' · '+esc(r.jornada)+' · '+esc(r.asignatura)+'</div></div><span class="v742-status '+esc(r.resultado_desactualizado?'EN_REVISION':r.estado)+'">'+esc(r.resultado_desactualizado?'Resultado por revisar':r.estado==='RECIBIDA'?'URGENTE · Recibida':status[r.estado])+'</span></div><div class="v742-target"><strong>'+esc(r.actividad)+'</strong> · P'+esc(r.parcial)+' · '+esc(labels[r.naturaleza])+' · '+esc(modes[r.modalidad])+'</div><div class="v742-meta">Recibida: '+date(r.recibido)+' · '+esc(source[r.origen])+' · Original: '+grade(r.nota_original)+(r.fecha_programada?' · Evaluación: '+date(r.fecha_programada):'')+'</div>'+(deadline?'<div class="v750-deadline '+esc(deadline.type)+'">'+esc(deadline.text)+'</div>':'')+(r.resultado_disponible&&r.estado==='PROGRAMADA'?'<div class="v742-good">Ya existe una mejora registrada; puede verificar y cerrar.</div>':'')+'<div class="v742-actions"><button type="button" class="primary v742-review">'+(r.estado==='RECIBIDA'?'Programar / gestionar':'Ver / gestionar')+'</button><button type="button" class="v742-history">Historial</button><button type="button" class="v752-card-pdf">Constancia PDF</button></div><div class="v752-card-notice" role="status"></div>';
    article.querySelector('.v742-review').onclick=()=>edit(r);
    article.querySelector('.v742-history').onclick=()=>history(r);
+   const pdf=article.querySelector('.v752-card-pdf');pdf.onclick=()=>constancia(r,pdf,article.querySelector('.v752-card-notice'));
    list.append(article);
   }
  }
@@ -115,7 +116,7 @@
  function newRequest(prefill={}){
   if(!state?.ready)return;
   const token=seq, form=$('#v742Form'),courses=new Map();for(const x of state.students)courses.set(x.course_id,x);
-  form.innerHTML='<div class="card v742"><div class="v742-heading"><h3>Registrar pedido recibido</h3><button type="button" id="v742Close">Cerrar</button></div><p class="muted">Utilice esta opción cuando el estudiante o su representante solicite la mejora directamente. No equivale a firmar en nombre de la familia.</p><div class="v742-filters"><label>Grado y jornada<select id="v742NewCourse">'+opts([['','Seleccione…'],...[...courses.values()].sort(sorted).map(x=>[x.course_id,x.curso+' · '+x.jornada])],prefill.course||$('#v742Course').value)+'</select></label><label>Estudiante<select id="v742Student"><option value="">Seleccione grado y jornada</option></select></label><label>Evaluación<select id="v742Target"><option value="">Seleccione estudiante</option></select></label><label>Solicitud recibida de<select id="v742Origin"><option value="DOCENTE_ESTUDIANTE">Estudiante</option><option value="DOCENTE_REPRESENTANTE">Representante</option></select></label><label>Fecha real de recepción<input id="v742Received" type="date" min="2026-12-02" max="'+esc(today())+'" value="'+esc(today())+'"></label></div><label>Pedido recibido<textarea id="v742Message" rows="2" maxlength="600" placeholder="Ej.: El estudiante solicita una oportunidad de mejora."></textarea></label><p class="muted">El respaldo escrito y la fecha de comunicación se verifican al revisar la solicitud.</p><div id="v742NewInfo" role="status"></div><button id="v742Create" type="button" class="primary">Registrar solicitud</button></div>';
+  form.innerHTML='<div class="card v742"><div class="v742-heading"><h3>Registrar pedido recibido</h3><button type="button" id="v742Close">Cerrar</button></div><p class="muted">Utilice esta opción cuando el estudiante o su representante solicite la mejora directamente. No equivale a firmar en nombre de la familia.</p><div class="v742-filters"><label>Grado y jornada<select id="v742NewCourse">'+opts([['','Seleccione…'],...[...courses.values()].sort(sorted).map(x=>[x.course_id,x.curso+' · '+x.jornada])],prefill.course||$('#v742Course').value)+'</select></label><label>Estudiante<select id="v742Student"><option value="">Seleccione grado y jornada</option></select></label><label>Evaluación<select id="v742Target"><option value="">Seleccione estudiante</option></select></label><label>Solicitud recibida de<select id="v742Origin"><option value="DOCENTE_ESTUDIANTE">Estudiante</option><option value="DOCENTE_REPRESENTANTE">Representante</option></select></label><label>Fecha real de recepción<input id="v742Received" type="date" min="2026-12-02" max="'+esc(today())+'" value="'+esc(today())+'"></label></div><label>Pedido recibido<textarea id="v742Message" rows="2" maxlength="600" placeholder="Ej.: El estudiante solicita una oportunidad de mejora."></textarea></label><p class="muted">El respaldo escrito y la fecha de comunicación se verificarán al programar la evaluación.</p><div id="v742NewInfo" role="status"></div><button id="v742Create" type="button" class="primary">Registrar solicitud</button></div>';
   let sub=0;const local=()=>active(token)&&$('#v742Create',form)?.isConnected;
   const c=$('#v742NewCourse',form),st=$('#v742Student',form),ta=$('#v742Target',form),info=$('#v742NewInfo',form),btn=$('#v742Create',form);
   function students(){st.innerHTML=opts([['','Seleccione…'],...state.students.filter(x=>x.course_id===c.value).map(x=>[x.id,x.nombre])],prefill.student||'');prefill.student=null;targets();}
@@ -150,28 +151,102 @@
   audit.onclick=async()=>{if(!live()||!ta.value)return;const student=st.value,target=ta.value;try{const a=await rpc('v744_audit',{p_student:student,p_term:state.term,p_target:target});if(!live()||student!==st.value||target!==ta.value)return;if(!a)return message(info,'No hay eventos de publicación R14.');const u=URL.createObjectURL(new Blob([JSON.stringify(a,null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=u;link.download='UEBRA_historial_publicacion.json';link.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}catch(e){if(live())message(info,e.message,true);}};
   form.scrollIntoView({block:'start',behavior:'smooth'});
  }
- function edit(r){
-  const form=$('#v742Form'),token=seq,closed=['REALIZADA','NO_PROCEDE'].includes(r.estado),isAdmin=profile?.rol==='ADMIN';
-  form.innerHTML='<div class="card v742"><div class="v742-heading"><div><h3>'+esc(r.estudiante)+'</h3><p class="muted">'+esc(r.asignatura)+' · '+esc(r.actividad)+' · '+esc(status[r.estado])+'</p></div><button id="v742Close" type="button">Cerrar</button></div><div class="v742-meta">Solicitud: '+esc(r.id)+'<br>Registrada por '+esc(r.solicitante_nombre)+' · '+esc(source[r.origen])+' · '+date(r.recibido)+'</div><div class="v742-petition">'+esc(r.peticion)+'</div><p>Nota original: <strong>'+grade(r.nota_original)+'</strong> · '+esc(modes[r.modalidad])+'</p>'+
-  (r.resultado_desactualizado?'<p class="v742-error">La mejora vinculada cambió o dejó de estar vigente. Administración debe reabrir y revisar la evidencia.</p>':'')+
-  (closed?'<p>Decisión: '+esc(r.observacion||'—')+'</p>'+(r.estado==='REALIZADA'?'<p>Evaluación adicional: '+grade(r.nota_adicional)+' · Definitiva: '+grade(r.nota_final)+' · '+date(r.fecha_realizacion)+'</p>':'')+(isAdmin?'<label>Motivo de reapertura<textarea id="v742Obs" maxlength="800" rows="2"></textarea></label><button class="primary" data-action="REABRIR">Reabrir con motivo</button>':''):
-  '<div class="v742-filters"><label>Fecha real de comunicación de la nota<input type="date" id="v742Comm" max="'+esc(today())+'" min="2026-12-02" value="'+esc(r.comunicacion||'')+'"></label><label>Fecha acordada de evaluación<input type="date" id="v742Schedule" value="'+esc(r.fecha_programada||'')+'" min="'+esc(r.recibido)+'"></label></div><div id="v742Deadline" class="v742-hint"></div><label class="v742-check"><input id="v742Written" type="checkbox" '+(r.escrito_validado?'checked':'')+'> Respaldo escrito y firmado verificado</label><label>Referencia del respaldo<input type="text" id="v742Ref" maxlength="300" value="'+esc(r.referencia_escrito||'')+'" placeholder="Ej.: Formulario Anexo 4, archivo institucional N.º…"></label><label>Observación / evidencia / revisión de plazos<textarea id="v742Obs" rows="3" maxlength="800" placeholder="Acuerdo de fecha, feriados, evidencia o motivo de decisión">'+esc(r.observacion||'')+'</textarea></label><div class="v742-actions"><button data-action="REVISAR" type="button">Guardar revisión</button><button class="primary" data-action="PROGRAMAR" type="button">Validar y programar</button><button data-action="NO_PROCEDE" type="button">No procede</button></div>'+
-  (r.estado==='PROGRAMADA'?'<div class="v742-close"><h4>Verificar resultado</h4><p class="muted">Registre la evaluación adicional en Calificaciones → '+esc(r.objetivo==='PROYECTO'?'Parcial 3 → Proyecto':'Parcial '+r.parcial+' → '+r.actividad)+' → Mejora de calificación. Después, indique la fecha real y evidencia arriba y verifique aquí. No se reescriben notas.</p><label>Fecha real de evaluación<input id="v742Done" type="date" min="'+esc(r.recibido)+'" max="'+esc(today())+'" value="'+esc(today())+'"></label><button class="primary" data-action="REALIZAR" type="button">Verificar mejora y cerrar</button></div>':''))+
-  '<div id="v742EditInfo" role="status"></div></div>';
-  $('#v742Close',form).onclick=()=>form.replaceChildren();
-  const el=$('#v742Deadline',form);
-  const snapshot=r.v744_plazo; if(snapshot){const notice=document.createElement('p');notice.className='v742-hint';notice.textContent='Control de recepción: '+({EN_PLAZO:'En plazo',REVISAR:'Revisar evidencia',FUERA_DE_PLAZO:'Fuera de plazo: revisión administrativa',HORA_POR_VERIFICAR:'Hora por verificar: revisión administrativa'}[snapshot.control_recepcion]||'Por verificar');el?.before(notice);}
-  if(el){const refresh=()=>{if(r.naturaleza!=='S'){el.textContent='Formativa: 48 horas desde el primer registro de la nota. Las anteriores se revisan con evidencia.';return;}
-   const d=$('#v742Comm',form).value;
-   const reception=r.plazo_referencial&&d===r.comunicacion?' · Última fecha de recepción verificada: '+date(r.plazo_referencial):' · El servidor verifica las fechas de entrega y recepción.';
-   const adjusted=V750.describe(r),warning=V750.scheduling(r,$('#v742Schedule',form)?.value);
-   el.textContent='Sumativa: 2 días hábiles desde la comunicación'+reception+(adjusted?' · '+adjusted.text:'')+(warning?' · '+warning:'')+' Documente la revisión real; el sistema no rechaza automáticamente.';el.className='v742-hint'+(adjusted?' v750-deadline '+adjusted.type:'');};$('#v742Comm',form).onchange=refresh;$('#v742Schedule',form).onchange=refresh;refresh();}
+ async function constancia(r,button,notice){
+  const token=seq,ctx=state,term=Number(r.trimestre),id=String(r.id);
+  if(!active(token)||!button?.isConnected)return;
+  const text=button.textContent;button.disabled=true;button.textContent='Preparando PDF…';
+  const live=()=>active(token)&&ctx===state&&button.isConnected;
+  try{
+   // Nueva consulta autorizada: no emite constancias con datos de una versión anterior.
+   const rows=await rpc('v742_list',{p_student:null,p_term:term,p_family:false});if(!live())return;
+   if(!Array.isArray(rows))throw Error('No se pudo consultar el expediente.');
+   const fresh=rows.find(x=>String(x.id)===id);if(!fresh)throw Error('La solicitud ya no está disponible.');
+   const events=await rpc('v742_history',{p_id:fresh.id});if(!live())return;
+   V752.assertSnapshot(fresh,events);
+   const ok=await V752.download(fresh,events,live);
+   if(ok&&live())message(notice,'Constancia PDF generada a partir del expediente guardado.');
+  }catch(e){if(live())message(notice,'No se pudo generar la constancia. '+e.message,true);}
+  finally{if(live()){button.disabled=false;button.textContent=text;}}
+ }
+ function edit(r,feedback=''){
+  const form=$('#v742Form'),token=seq,ctx=state,isAdmin=profile?.rol==='ADMIN',closed=['REALIZADA','NO_PROCEDE'].includes(r.estado),req=V752.requirements(r,today());
+  const scheduled=r.estado==='PROGRAMADA',hasResult=scheduled&&r.resultado_disponible===true,kind=esc(modes[r.modalidad]),doc=V752.type(r);
+  const controlLabel={EN_PLAZO:'En plazo',REVISAR:'Requiere revisión de evidencia',FUERA_DE_PLAZO:'Fuera de plazo · requiere administración',HORA_POR_VERIFICAR:'Hora sin verificar · requiere administración'}[req.control]||'Por verificar';
+  const programConfirmed=!!r.fecha_programada&&(scheduled||r.estado==='REALIZADA'||r.estado==='NO_PROCEDE');
+  const needsResultReview=r.estado==='REALIZADA'&&!V752.validResult(r);
+  const steps=[['Recibida',date(r.recibido),'complete'],['Programada',programConfirmed?date(r.fecha_programada):r.fecha_programada?'Fecha por confirmar':'Sin fecha',programConfirmed?'complete':closed?'':'current'],['Atención',V752.validResult(r)?date(r.fecha_realizacion):r.estado==='NO_PROCEDE'?'No procede':needsResultReview?'Por revisar':'Pendiente',V752.validResult(r)?'complete':scheduled?'current':'']];
+  const deadline=V750.describe(r),initialWarn=V750.scheduling(r,r.fecha_programada||'');
+  const evidenceMissing=req.needsComm||req.needsWritten;
+  const canProgram=r.modalidad!=='REVISAR'&&(!req.adminReview||isAdmin);
+  const attachment=req.digital?'Petición escrita en UEBRA Familias':req.ref?'Respaldo escrito registrado':'Respaldo por verificar';
+  const progress=steps.map(([title,detail,cls],i)=>'<div class="v752-step '+cls+'"><span class="v752-step-dot">'+(cls==='complete'?'✓':i+1)+'</span><div><b>'+esc(title)+'</b><small>'+esc(detail)+'</small></div></div>').join('');
+  const confirmedComm=r.naturaleza==='S'&&r.v744_plazo?.entrega&&req.comm===String(r.v744_plazo.entrega).slice(0,10);
+  const noteHint=req.adminReview?'Describa la revisión administrativa del plazo.':'Solo para excepciones, observaciones importantes o motivo de una decisión.';
+  const dateField='<label class="v752-date-label">Fecha de la evaluación<input type="date" id="v742Schedule" value="'+esc(r.fecha_programada||'')+'" min="'+esc(r.recibido)+'"></label>';
+  const commField='<label>Fecha real de comunicación de la nota'+(req.commOptional&&!req.comm?' <span class="muted">(opcional; plazo formativo verificado)</span>':'')+'<input type="date" id="v742Comm" max="'+esc(r.recibido<today()?r.recibido:today())+'" min="2026-12-02" value="'+esc(req.comm)+'" '+(confirmedComm?'readonly':'')+'></label>';
+  // Los pedidos externos no se equiparan a una petición escrita del representante registrada en el portal.
+  const writtenField=req.ref?'<div class="v752-evidence"><b>'+esc(attachment)+'</b><small>'+esc(req.digital&&!r.escrito_validado?'Se conservará la referencia del pedido al programar. No equivale a una firma electrónica certificada.':req.ref)+'</small></div>':'<label class="v742-check"><input id="v742Written" type="checkbox"> Verifiqué el respaldo escrito de la solicitud</label><label>Referencia del respaldo<input type="text" id="v742Ref" maxlength="300" placeholder="Ej.: solicitud escrita recibida en clase"></label>';
+  const needForm=(evidenceMissing||req.adminReview||r.modalidad==='REVISAR');
+  const scheduleIntro=req.digital?'Al programar, confirma que revisó la petición escrita enviada por el representante. El sistema conservará su referencia.':'Al programar se conservarán los datos del respaldo escrito y la fecha acordada.';
+  const scheduleContent='<div class="v752-schedule"><div><h4>'+(scheduled?'Reprogramar evaluación':'Programar evaluación')+'</h4><p class="muted">'+(r.modalidad==='REFUERZO'?'Seleccione la fecha de la evaluación después del refuerzo pedagógico.':'Seleccione la fecha acordada con el estudiante.')+'</p></div>'+dateField+'<div id="v752ScheduleWarning" role="status" hidden></div><p class="v752-sub">'+esc(scheduleIntro)+'</p><div class="v742-actions"><button data-action="PROGRAMAR" type="button" class="primary" '+(canProgram?'':'disabled')+'>'+(scheduled?'Confirmar nueva fecha':'Programar evaluación')+'</button></div></div>';
+  form.innerHTML='<section class="card v742 v752-management"><div class="v742-heading"><div><h3>Gestionar solicitud de mejora</h3><p class="muted">'+esc(r.estudiante)+' · '+esc(r.curso)+' · '+esc(r.jornada)+'</p></div><button id="v742Close" type="button">Cerrar</button></div>'+
+   '<div class="v752-summary"><div><strong>'+esc(r.asignatura)+'</strong><div>'+esc(r.actividad)+'</div><small>Trimestre '+esc(r.trimestre)+' · Parcial '+esc(r.parcial)+' · '+esc(labels[r.naturaleza])+' · '+kind+'</small></div><div class="v752-score"><small>Nota original</small><strong>'+grade(r.nota_original)+'</strong></div><span class="v742-status '+esc(needsResultReview?'EN_REVISION':r.estado)+'">'+esc(needsResultReview?'Resultado por revisar':status[r.estado])+'</span></div>'+
+   '<div class="v752-progress" aria-label="Estado de atención">'+progress+'</div>'+
+   '<div class="v752-petition"><p>'+esc(r.peticion||'')+'</p><small>'+esc(r.solicitante_nombre||'')+' · '+esc(source[r.origen]||r.origen)+' · '+date(r.recibido)+'</small></div>'+
+   (req.adminReview&&!closed?'<div class="v752-warning">'+esc(controlLabel)+'. '+(isAdmin?'Registre el motivo de la revisión en Datos y excepciones.':'Administración debe revisar este caso antes de programar.')+'</div>':'')+
+   (needsResultReview?'<div class="v752-warning">El resultado vinculado cambió, dejó de estar vigente o está incompleto. Administración debe reabrir y revisar. La constancia se identificará como pendiente de revisión.</div>':'')+
+   (!closed?'<div class="v752-meta-row"><span class="v752-chip">'+esc(attachment)+'</span><span class="v752-chip">Recepción: '+esc(controlLabel)+'</span>'+(req.comm?'<span class="v752-chip">Comunicación: '+date(req.comm)+'</span>':'')+'</div>':'')+
+   (deadline?'<div class="v750-deadline '+esc(deadline.type)+'">'+esc(deadline.text)+'</div>':'')+
+   (closed?'<div class="v752-close-summary '+(V752.validResult(r)?'v752-success':'')+'"><h4>'+esc(r.estado==='REALIZADA'?'Resultado registrado':'Decisión registrada')+'</h4>'+
+   (r.estado==='REALIZADA'?'<div class="v752-results"><div><small>Evaluación adicional</small><strong>'+grade(r.nota_adicional)+'</strong></div><div><small>Definitiva</small><strong>'+grade(r.nota_final)+'</strong></div></div><p class="v752-sub">Fecha de evaluación: '+date(r.fecha_realizacion)+'</p>':'')+(r.observacion?'<p class="v752-sub">'+esc(r.observacion)+'</p>':'')+'</div>'+
+   (isAdmin?'<details class="v752-details"><summary>Reabrir solicitud</summary><div class="v752-detail-body"><label>Motivo de reapertura<textarea id="v742Obs" maxlength="800" rows="2" placeholder="Indique el motivo"></textarea></label><button class="primary" data-action="REABRIR" type="button">Reabrir con motivo</button></div></details>':''):
+   (scheduled?'<section class="v752-close-summary"><h4>'+(hasResult?'Confirmar atención':'Evaluación pendiente de resultado')+'</h4>'+
+      (hasResult?'<p>La mejora ya está registrada en Calificaciones. Confirme la fecha real de aplicación'+(r.modalidad==='REFUERZO'?' y que se realizó el refuerzo pedagógico':'')+'.</p><label class="v752-date-label">Fecha real de evaluación<input id="v742Done" type="date" min="'+esc(r.recibido)+'" max="'+esc(today())+'" value="'+esc(r.fecha_programada&&r.fecha_programada<=today()?r.fecha_programada:'')+'"></label><button class="primary" data-action="REALIZAR" type="button">Confirmar atención y cerrar</button>':'<p>Registre la evaluación adicional en <b>Calificaciones → '+esc(r.objetivo==='PROYECTO'?'Parcial 3 → Proyecto':'Parcial '+r.parcial+' → '+r.actividad)+' → Mejora de calificación</b>. Después, actualice esta solicitud para confirmar la atención.</p><button type="button" id="v752ReloadResult">Comprobar resultado registrado</button>')+'</section><details class="v752-details"><summary>Cambiar fecha programada</summary><div class="v752-detail-body">'+scheduleContent+'</div></details>':scheduleContent)+
+   '<details id="v752Exceptions" class="v752-details" '+(needForm||initialWarn?'open':'')+'><summary>'+(needForm?'Completar respaldo / revisar excepción':'Datos y excepciones')+'</summary><div class="v752-detail-body">'+commField+writtenField+
+   '<label>Observación o motivo <span class="muted">(cuando corresponda)</span><textarea id="v742Obs" maxlength="550" rows="2" placeholder="'+esc(noteHint)+'"></textarea></label>'+
+   (r.observacion?'<details><summary>Observación registrada anteriormente</summary><p class="v752-sub">'+esc(r.observacion)+'</p></details>':'')+
+   '<div class="v742-actions"><button data-action="REVISAR" type="button">Guardar revisión</button><button data-action="NO_PROCEDE" type="button" '+(r.resultado_disponible?'disabled':'')+'>No procede</button></div></div></details>')+
+   '<div class="v752-document"><div><strong>'+esc(doc.title)+'</strong><small>Respaldo descargable del expediente guardado y su historial.</small></div><button class="v752-pdf" id="v752Download" type="button">'+esc(doc.button)+' (PDF)</button></div><div id="v742EditInfo" role="status"></div></section>';
+  const q=x=>$(x,form),info=q('#v742EditInfo'),editor=q('.v752-management');
+  message(info,feedback);
+  q('#v742Close').onclick=()=>form.replaceChildren();
+  const schedule=q('#v742Schedule'),obs=q('#v742Obs'),exceptions=q('#v752Exceptions'),warn=q('#v752ScheduleWarning'),program=q('[data-action="PROGRAMAR"]');
+  const getWarning=()=>V750.scheduling(r,schedule?.value||'')||((schedule?.value&&schedule.value<today()&&schedule.value!==r.fecha_programada)?'La fecha seleccionada ya pasó. Documente el motivo de la programación retroactiva.':'');
+  const refreshWarning=()=>{
+   if(!warn)return;const text=getWarning();warn.hidden=!text;warn.className='v752-warning';warn.textContent=text;
+   if(text&&exceptions)exceptions.open=true;
+   if(program)program.disabled=!canProgram||!schedule?.value;
+  };
+  if(schedule){schedule.onchange=refreshWarning;refreshWarning();}
+  const collect=()=>({comm:q('#v742Comm')?.value||req.comm,ref:q('#v742Ref')?.value||'',written:q('#v742Written')?.checked===true,schedule:schedule?.value||r.fecha_programada||'',note:obs?.value||'',done:q('#v742Done')?.value||''});
+  const live=()=>active(token)&&ctx===state&&editor?.isConnected;
+  async function reloadCurrent(feedback){
+   if(!live())return;
+   await load();
+   if(ctx!==state||!state?.ready||state.owner!==profile?.id||!root()?.isConnected||document.getElementById('improvementRequests').classList.contains('hide'))return;
+   const fresh=state.rows.find(x=>String(x.id)===String(r.id));
+   if(fresh)edit(fresh,feedback);else message($('#v742Notice'),feedback);
+  }
+  q('#v752Download').onclick=()=>constancia(r,q('#v752Download'),info);
+  if(q('#v752ReloadResult'))q('#v752ReloadResult').onclick=()=>void reloadCurrent('Resultado actualizado.');
   form.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{
-   const action=b.dataset.action;const warning=V750.scheduling(r,$('#v742Schedule',form)?.value);if(action==='PROGRAMAR'&&warning&&!confirm(warning+' ¿Continuar dejando constancia en la observación?'))return;if(action==='NO_PROCEDE'&&!confirm('¿Registrar que no procede? Se conservará el historial.'))return;
-   const args={p_id:r.id,p_revision:r.revision,p_action:action,p_comunicacion:$('#v742Comm',form)?.value||null,p_escrito:$('#v742Written',form)?.checked||false,p_ref:$('#v742Ref',form)?.value||null,p_programada:$('#v742Schedule',form)?.value||null,p_observacion:$('#v742Obs',form)?.value||null,p_realizada:$('#v742Done',form)?.value||null};
-   const buttons=[...form.querySelectorAll('[data-action]')];buttons.forEach(x=>x.disabled=true);
-   try{await rpc('v742_update',args);window.V749Urgent?.refresh();if(!active(token)||!b.isConnected)return;await load();message($('#v742Notice'),'Solicitud actualizada.');}
-   catch(e){if(active(token)&&b.isConnected){message($('#v742EditInfo',form),e.message,true);buttons.forEach(x=>x.disabled=false);}}
+   if(b.disabled||!live())return;
+   const action=b.dataset.action,input=collect(),warning=action==='PROGRAMAR'?getWarning():'';
+   if(action==='PROGRAMAR'&&req.adminReview&&!isAdmin)return message(info,'Este caso requiere revisión de administración.',true);
+   let args;
+   try{args=V752.buildArgs(r,action,input,today(),warning);}
+   catch(e){if(exceptions&&(action==='PROGRAMAR'||action==='NO_PROCEDE'||action==='REABRIR'))exceptions.open=true;message(info,e.message,true);if(!input.note&&(action==='NO_PROCEDE'||action==='REABRIR'||(warning&&action==='PROGRAMAR')))obs?.focus();return;}
+   if(action==='NO_PROCEDE'&&!confirm('¿Registrar que no procede? Se conservará el historial.'))return;
+   if(action==='REABRIR'&&!confirm('¿Reabrir esta solicitud? No se modificará la calificación.'))return;
+   if(action==='REALIZAR'&&!confirm('¿Confirma que '+(r.modalidad==='REFUERZO'?'se realizó el refuerzo pedagógico y ':'')+'la evaluación adicional se aplicó el '+date(args.p_realizada)+'? Se verificará la mejora ya registrada, sin reescribir notas.'))return;
+   if(action==='PROGRAMAR'&&warning&&!confirm(warning+' ¿Confirmar con el motivo documentado?'))return;
+   const buttons=[...form.querySelectorAll('[data-action],#v752Download,#v752ReloadResult')],disabled=buttons.map(x=>x.disabled);buttons.forEach(x=>x.disabled=true);message(info,'Guardando…');
+   try{
+    const result=await rpc('v742_update',args);window.V749Urgent?.refresh();if(!live())return;
+    const expected={PROGRAMAR:'PROGRAMADA',REALIZAR:'REALIZADA',NO_PROCEDE:'NO_PROCEDE',REABRIR:'EN_REVISION',REVISAR:'EN_REVISION'}[action];
+    if(String(result?.id)!==String(r.id)||Number(result?.revision)!==Number(r.revision)+1||result?.estado!==expected)throw Error('No se pudo confirmar la operación. Actualice la solicitud antes de reintentar.');
+    await reloadCurrent(action==='PROGRAMAR'?'Fecha programada correctamente. La constancia PDF está disponible.':action==='REALIZAR'?'Atención confirmada. Puede descargar la constancia PDF.':'Solicitud actualizada.');
+   }catch(e){if(live()){message(info,e.message,true);if(exceptions&&action==='PROGRAMAR')exceptions.open=true;buttons.forEach((x,i)=>x.disabled=disabled[i]);refreshWarning();}}
   });
   form.scrollIntoView({block:'start',behavior:'smooth'});
  }

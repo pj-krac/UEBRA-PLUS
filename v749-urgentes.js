@@ -1,4 +1,4 @@
-/* V75.0 · Aviso de solicitudes nuevas y vencimientos ajustados por recesos. Solo consultas. */
+/* V75.2 · Aviso de solicitudes nuevas y vencimientos ajustados por recesos. Solo consultas. */
 (function(global){
  'use strict';
  const INTERVAL=30000, REMINDER=5*60*1000;
@@ -21,7 +21,7 @@
  }
  if(typeof module==='object'&&module.exports){module.exports={pendingForTeacher};return;}
  const $=s=>document.querySelector(s);
- let owner='',epoch=0,inFlight=false,timer=null,rows=[],shown=new Set(),nextReminder=0,known=false,dialogOpen=false;
+ let owner='',epoch=0,inFlight=false,timer=null,rows=[],shown=new Set(),nextReminder=0,known=false,failed=false,dialogOpen=false;
  const showable=()=>typeof profile!=='undefined'&&profile?.activo===true&&typeof teacher!=='undefined'&&teacher?.activo===true&&!!teacher.id&&$('#app')&&!$('#app').classList.contains('hide');
  const identity=()=>showable()?profile.id+'|'+teacher.id:'';
  const make=(name,cls,txt)=>{const node=document.createElement(name);if(cls)node.className=cls;if(txt!=null)node.textContent=txt;return node;};
@@ -29,8 +29,8 @@
   const tab=$('#improvementRequestsTab');
   if(!tab)return;
   let el=$('#v749TabBadge');
-  if(!el){el=make('span','v749-urgent-badge');el.id='v749TabBadge';tab.append(el);}
-  el.hidden=!owner||!rows.length;
+  if(!el){el=make('span','v749-urgent-badge');el.id='v749TabBadge';el.hidden=true;tab.append(el);}
+  el.hidden=!owner||!known||!rows.length;
   el.textContent=String(rows.length);
   el.title=rows.length+' solicitudes nuevas o con plazo de aplicación próximo/vencido'+(known?'':' · Recuento por actualizar');
  }
@@ -38,16 +38,19 @@
   let b=$('#v749HeaderAlert');
   const sync=$('#sync');
   if(!sync?.parentNode)return;
-  if(!b){b=make('button','v749-header-alert');b.id='v749HeaderAlert';b.type='button';b.setAttribute('aria-live','polite');sync.before(b);
+  if(!b){b=make('button','v749-header-alert');b.id='v749HeaderAlert';b.type='button';b.hidden=true;b.setAttribute('aria-live','polite');sync.before(b);
    b.onclick=()=>{if(rows.length&&known)showDialog(true);else refresh();};}
-  b.hidden=!owner||(!rows.length&&known);
-  b.textContent=rows.length?'❗ '+rows.length+' urgente'+(rows.length===1?'':'s')+(known?'':' · actualizar'):'Solicitudes: comprobando…';
-  if(!known&&rows.length===0)b.textContent='Verificar solicitudes';
-  b.title=known?'Ver solicitudes de mejora nuevas o próximas a vencer':'No se pudo confirmar el recuento; pulse para actualizar.';
+  // Durante el arranque no hay recuento todavía: el botón permanece oculto.
+  // Solo una consulta confirmada puede producir una alerta roja.
+  const urgent=known&&rows.length>0;
+  b.classList.toggle('v752-verify',!urgent);
+  b.hidden=!owner||(!urgent&&!failed);
+  b.textContent=urgent?'❗ '+rows.length+' urgente'+(rows.length===1?'':'s'):'Actualizar solicitudes';
+  b.title=urgent?'Ver solicitudes de mejora nuevas o próximas a vencer':'No se pudo confirmar el recuento; pulse para actualizar.';
  }
  function display(){badge();header();}
  function reset(id){
-  owner=id;epoch++;inFlight=false;rows=[];shown.clear();nextReminder=0;known=false;closeDialog(false);display();
+  owner=id;epoch++;inFlight=false;rows=[];shown.clear();nextReminder=0;known=false;failed=false;closeDialog(false);display();
  }
  function closeDialog(snooze=true){
   const d=$('#v749UrgentDialog');
@@ -117,13 +120,13 @@
    const [s,a,b]=await Promise.all([activeAssignments(tid),requestList(2),requestList(3)]);
    if(token!==epoch||identity()!==id)return;
    const prev=rows.map(alertKey).join(';');
-   rows=pendingForTeacher(s,[...a,...b]);known=true;
+   rows=pendingForTeacher(s,[...a,...b]);known=true;failed=false;
    const liveIds=new Set(rows.map(alertKey));shown=new Set([...shown].filter(x=>liveIds.has(x)));
    display();
    if(dialogOpen){if(!rows.length)closeDialog(false);else if(prev!==rows.map(alertKey).join(';'))renderDialogContent($('#v749UrgentDialog'));}
    else showDialog();
   }catch(_){
-   if(token===epoch&&identity()===id){known=false;closeDialog(false);display();}
+   if(token===epoch&&identity()===id){known=false;failed=true;closeDialog(false);display();}
   }finally{if(token===epoch)inFlight=false;}
  }
  function start(){
